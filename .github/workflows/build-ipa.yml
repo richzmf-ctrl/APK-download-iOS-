@@ -30,6 +30,10 @@ env:
 permissions:
   contents: write
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   sysroot:
     name: 1. Build emulation engine (QEMU TCI + deps, iOS arm64)
@@ -116,7 +120,8 @@ jobs:
           mv "out/UTM SE.ipa" "$IPA_NAME"
           shasum -a 256 "$IPA_NAME" | tee "$IPA_NAME.sha256"
       - name: Automated tests (IPA structure, arm64, engine, entitlements)
-        run: ./scripts/verify-ipa.sh "$IPA_NAME" | tee verify-report.txt
+        shell: bash
+        run: set -o pipefail; ./scripts/verify-ipa.sh "$IPA_NAME" | tee verify-report.txt
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
