@@ -1,0 +1,142 @@
+name: Build ZMF ANDROID IPA
+
+on:
+  push:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+    inputs:
+      rebuild_sysroot:
+        description: 'Force rebuild of the QEMU/iOS dependency sysroot'
+        required: true
+        default: 'false'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Pinned upstream engine: UTM v5.0.9-2 (QEMU 10.0.12, TCI interpreter build "UTM SE")
+  UTM_REPO: https://github.com/utmapp/UTM.git
+  UTM_TAG: v5.0.9-2
+  UTM_COMMIT: 3d4b8d8cb1ce93a8b1a9610695c12487685f0c15
+  ZMF_VERSION: 0.1.0
+  IPA_NAME: ZMF-ANDROID-V0.1.0-ALPHA.ipa
+  RELEASE_TAG: v0.1.0-alpha
+  RUNNER_IMAGE: macos-26
+  SEGMENT_DOWNLOAD_TIMEOUT_MINS: 60
+
+permissions:
+  contents: write
+
+jobs:
+  sysroot:
+    name: 1. Build emulation engine (QEMU TCI + deps, iOS arm64)
+    runs-on: macos-26
+    timeout-minutes: 355
+    outputs:
+      cache-key: ${{ steps.key.outputs.key }}
+    steps:
+      - name: Checkout ZMF ANDROID
+        uses: actions/checkout@v4
+      - name: Obtain pinned UTM/QEMU source
+        run: |
+          git clone --branch "$UTM_TAG" --depth 1 --recurse-submodules "$UTM_REPO" utm
+          test "$(git -C utm rev-parse HEAD)" = "$UTM_COMMIT" || { echo "Pinned commit mismatch"; exit 1; }
+      - name: Compute cache key
+        id: key
+        run: |
+          H=$(cd utm && cat scripts/build_dependencies.sh scripts/fixup.sh patches/*.patch | shasum -a 256 | cut -c1-16)
+          echo "key=sysroot-ios-tci-arm64-${UTM_COMMIT}-${H}" >> "$GITHUB_OUTPUT"
+      - name: Check cache
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: utm/sysroot-ios-tci-arm64
+          key: ${{ steps.key.outputs.key }}
+          lookup-only: true
+      - name: Install build requirements
+        if: steps.cache.outputs.cache-hit != 'true' || github.event.inputs.rebuild_sysroot == 'true'
+        run: |
+          echo "/usr/local/opt/bison/bin:/opt/homebrew/opt/bison/bin" >> $GITHUB_PATH
+          brew uninstall cmake || true
+          brew install bison pkg-config gettext glib-utils libgpg-error nasm make meson cmake
+          brew install llvm spirv-llvm-translator libxcb libxrandr
+          pip3 install --break-system-packages --user six pyparsing pyyaml setuptools distlib mako
+          rm -f /usr/local/lib/pkgconfig/*.pc
+      - name: Build sysroot (QEMU interpreter + libraries)
+        if: steps.cache.outputs.cache-hit != 'true' || github.event.inputs.rebuild_sysroot == 'true'
+        working-directory: utm
+        env:
+          NCPU: '1'   # upstream limits TCI builds to 1 job because of runner memory
+        run: |
+          export PATH="/opt/homebrew/opt/bison/bin:/usr/local/opt/bison/bin:$PATH"
+          ./scripts/build_dependencies.sh -p ios-tci -a arm64
+      - name: Save cache
+        if: steps.cache.outputs.cache-hit != 'true' || github.event.inputs.rebuild_sysroot == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: utm/sysroot-ios-tci-arm64
+          key: ${{ steps.key.outputs.key }}
+          upload-chunk-size: 1048576
+
+  app:
+    name: 2. Compile, test, package IPA
+    runs-on: macos-26
+    needs: sysroot
+    timeout-minutes: 120
+    steps:
+      - name: Checkout ZMF ANDROID
+        uses: actions/checkout@v4
+      - name: Obtain pinned UTM/QEMU source
+        run: |
+          git clone --branch "$UTM_TAG" --depth 1 --recurse-submodules "$UTM_REPO" utm
+          test "$(git -C utm rev-parse HEAD)" = "$UTM_COMMIT"
+      - name: Restore sysroot
+        uses: actions/cache/restore@v4
+        with:
+          path: utm/sysroot-ios-tci-arm64
+          key: ${{ needs.sysroot.outputs.cache-key }}
+          fail-on-cache-miss: true
+      - name: Apply ZMF ANDROID branding
+        run: ./scripts/apply-branding.sh "$PWD/utm" "$PWD"
+      - name: Compile app for physical iPhone (arm64, iphoneos, no JIT)
+        working-directory: utm
+        run: |
+          xcodebuild -version
+          ./scripts/build_utm.sh -k iphoneos -s iOS-SE -a arm64 -o "$PWD/UTM"
+      - name: Set name and version in archive
+        run: ./scripts/brand-archive.sh utm/UTM.xcarchive "$ZMF_VERSION"
+      - name: Package IPA (Payload structure, fake-signed for external signing)
+        run: |
+          brew install ldid
+          mkdir -p out
+          (cd utm && ./scripts/package.sh ipa-se UTM.xcarchive "$GITHUB_WORKSPACE/out")
+          mv "out/UTM SE.ipa" "$IPA_NAME"
+          shasum -a 256 "$IPA_NAME" | tee "$IPA_NAME.sha256"
+      - name: Automated tests (IPA structure, arm64, engine, entitlements)
+        run: ./scripts/verify-ipa.sh "$IPA_NAME" | tee verify-report.txt
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZMF-ANDROID-V0.1.0-ALPHA
+          path: |
+            ${{ env.IPA_NAME }}
+            ${{ env.IPA_NAME }}.sha256
+            verify-report.txt
+      - name: Publish to GitHub Release (direct iPhone download link)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="ZMF ANDROID ${ZMF_VERSION} Alpha (Genesis). Built from commit ${GITHUB_SHA} by run ${GITHUB_RUN_ID}.
+          Engine: UTM SE ${UTM_TAG} (QEMU TCI interpreter, no JIT required).
+          SHA-256: $(cut -d' ' -f1 "$IPA_NAME.sha256")
+          See README.md for Signulous install and Android setup."
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$IPA_NAME" "$IPA_NAME.sha256" verify-report.txt --clobber
+            gh release edit "$RELEASE_TAG" --notes "$NOTES"
+          else
+            gh release create "$RELEASE_TAG" "$IPA_NAME" "$IPA_NAME.sha256" verify-report.txt \
+              --target "$GITHUB_SHA" --prerelease --title "ZMF ANDROID V0.1.0 Alpha — Genesis" --notes "$NOTES"
+          fi
