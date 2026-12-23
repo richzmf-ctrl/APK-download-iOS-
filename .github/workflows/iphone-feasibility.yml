@@ -10,18 +10,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
+        server:
           - { sw: vanilla, ver: 1.21.11, java: 21 }
           - { sw: paper, ver: 1.21.11, java: 21 }
           - { sw: vanilla, ver: 1.12.2, java: 8 }
           - { sw: vanilla, ver: 26.4.1, java: 25 }
         jvm: [normal, no-jit]
-    name: ${{ matrix.sw }} ${{ matrix.ver }} ${{ matrix.jvm }}
+    name: ${{ matrix.server.sw }} ${{ matrix.server.ver }} ${{ matrix.jvm }}
     steps:
       - uses: actions/checkout@v5
       - run: |
-          V=${{ matrix.java }}; [ ${{ matrix.jvm }} = no-jit ] && P=openjdk-$V-jre-zero || P=openjdk-$V-jre-headless
+          V=${{ matrix.server.java }}; [ ${{ matrix.jvm }} = no-jit ] && P=openjdk-$V-jre-zero || P=openjdk-$V-jre-headless
           sudo apt-get update -q >/dev/null; sudo apt-get install -yq $P openjdk-$V-jre-headless >/dev/null
           J=/usr/lib/jvm/java-$V-openjdk-arm64/bin/java; [ -x $J ] || J=/usr/lib/jvm/java-$V-openjdk-arm64/jre/bin/java
           printf '#!/bin/sh\nexec %s %s "$@"\n' $J "$([ ${{ matrix.jvm }} = no-jit ] && echo -zero || echo -server)" > /tmp/java; chmod +x /tmp/java; /tmp/java -version
-          python3 scripts/iphone-feasibility.py ${{ matrix.sw }} ${{ matrix.ver }} /tmp/java ${{ matrix.jvm }}
+          python3 scripts/iphone-feasibility.py ${{ matrix.server.sw }} ${{ matrix.server.ver }} /tmp/java ${{ matrix.jvm }}
