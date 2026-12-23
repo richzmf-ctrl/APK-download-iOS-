@@ -9,12 +9,13 @@
 Starting a server writes eula=true: running these tests means accepting the Minecraft EULA.
 Standard library only. Results go to $GITHUB_STEP_SUMMARY when it is set.
 """
-import hashlib, http.client, json, os, shutil, signal, socket, ssl, struct, subprocess, sys, tempfile, threading, time, traceback, urllib.parse, zipfile, zlib
+import hashlib, http.client, io, json, os, shutil, signal, socket, ssl, struct, subprocess, sys, tempfile, threading, time, traceback, urllib.parse, zipfile, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 EXE = os.environ.get("ZMF_ENGINE") or os.path.join(ROOT, "target", os.environ.get("ZMF_PROFILE", "release"), "zmf-engine" + (".exe" if os.name == "nt" else ""))
 PORT = 18443
 results = []
+CURRENT = None
 
 
 class ApiError(Exception):
@@ -62,6 +63,8 @@ class Engine:
         self.proc = None
 
     def start(self):
+        global CURRENT
+        CURRENT = self
         db = os.path.join(self.data, "engine.db")
         if not os.path.exists(db):
             self.link("owner")  # creates the database
@@ -156,7 +159,18 @@ def wait_state(c, sid, want, secs=420):
 
 
 def ping(port):
-    """Server List Ping, independent of the engine's own implementation."""
+    """Server List Ping. Minecraft hangs up on it until its first tick after "Done"."""
+    for i in range(10):
+        try:
+            return ping_once(port)
+        except (IndexError, OSError):
+            if i == 9:
+                raise
+            time.sleep(1)
+
+
+def ping_once(port):
+    """Independent of the engine's own implementation."""
     def vi(n):
         o = b""
         n &= 0xffffffff
@@ -184,7 +198,51 @@ def create(c, name, sw, ver, heap=1536, start=True, props=None, **k):
     return s["config"]["id"], s["config"]["port"]
 
 
-def mapped(c, s, secs=240):
+def shape(b):
+    """Outline of a binary NBT document, to see at once when a new release changes its format."""
+    f = io.BytesIO(b)
+    n = lambda fmt: struct.unpack(">" + fmt, f.read(struct.calcsize(fmt)))[0]
+    def val(t, d):
+        if t in (1, 2, 3, 4, 5, 6): return n("bhiqfd"[t - 1])
+        if t == 8: return f.read(n("H")).decode("utf8", "replace")
+        if t in (7, 11, 12):
+            k = n("i"); f.read(k * {7: 1, 11: 4, 12: 8}[t]); return f"{'bytes' if t == 7 else 'ints' if t == 11 else 'longs'}[{k}]"
+        if t == 9:
+            e, k = n("b"), n("i"); v = [val(e, d + 1) for _ in range(k)]; return [k, v[len(v) // 3]] if v else []
+        o = {}
+        while (e := n("b")):
+            k = f.read(n("H")).decode(); o[k] = val(e, d + 1)
+        return o
+    t = n("b"); f.read(n("H"))
+    return val(t, 0)
+
+
+def inspect_region(c, s):
+    """Why was nothing drawn? Describe the region files and one of their chunks."""
+    root = os.path.join(CURRENT.data, "servers", s, "server")
+    out = []
+    for d, _, fs in os.walk(root):
+        for f in fs:
+            if f.endswith(".mca") and os.path.basename(d) == "region":
+                b = open(os.path.join(d, f), "rb").read()
+                locs = [struct.unpack(">I", b[i:i + 4])[0] >> 8 for i in range(0, 4096, 4)] if len(b) >= 8192 else []
+                used = [o for o in locs if o]
+                out.append(f"{os.path.relpath(d, root)}/{f}: {len(b)} bytes, {len(used)} chunks")
+                states = {}
+                for o in used:
+                    ln, kind = struct.unpack(">IB", b[o * 4096:o * 4096 + 5]); raw = b[o * 4096 + 5:o * 4096 + 4 + ln]
+                    try:
+                        x = shape(zlib.decompress(raw) if kind == 2 else raw)
+                        st = str(x.get("Status", x.get("status", "?"))); states[st] = states.get(st, 0) + 1
+                        if states[st] == 1: sample = x
+                    except Exception as e:
+                        states[f"compression {kind}: {e!r}"[:80]] = states.get(f"compression {kind}: {e!r}"[:80], 0) + 1
+                out.append(f"  {states}")
+                if used and "sample" in dir(): out.append("  " + json.dumps(sample, default=str)[:1800])
+    return "\n".join(out[:12])
+
+
+def mapped(c, s, secs=150):
     """Wait for a rendered overworld. Since 1.20.5 Minecraft generates hardly any terrain until
     somebody joins, so ask the game itself to load the area around spawn."""
     end, i = time.time() + secs, 0
@@ -201,7 +259,7 @@ def mapped(c, s, secs=240):
             c("POST", f"/servers/{s}/map/refresh")
         i += 1
         time.sleep(1)
-    raise AssertionError(f"no complete map after {secs}s: {json.dumps(m)[:600]}\n{console(c, s, 8)}")
+    raise AssertionError(f"no complete map after {secs}s: {json.dumps(m)[:600]}\n{inspect_region(c, s)}")
 
 
 def png(b):

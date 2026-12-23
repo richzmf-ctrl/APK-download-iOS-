@@ -131,7 +131,7 @@ pub async fn spigot(ctx: &Ctx, mc: &str, dir: &Path, progress: &Progress) -> Res
         Some([min, max]) => mojang.clamp(min - 44, max - 44),
         None => mojang,
     };
-    let java = ctx.java.ensure(java_major, progress).await?;
+    let java = ctx.java.ensure_jdk(java_major, progress).await?;
     let work = dir.join(".buildtools");
     tokio::fs::create_dir_all(&work).await?;
     let url = format!("{SPIGOT}/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar");
