@@ -56,7 +56,7 @@ struct FlatMap: View {
     @State private var pinch: (scale: Double, x: Double, z: Double)?
 
     private var path: String { "servers/\(id)/map/\(dim.key)" }
-    private var zoom: Int { min(max(Int(log2(1 / (camera.scale * pixels)).rounded(.down)), 0), info.maxZoom) }
+    private var zoom: Int { min(max(Int(log2(1.0 / (camera.scale * Double(pixels))).rounded(.down)), 0), info.maxZoom) }
 
     var body: some View {
         GeometryReader { g in
@@ -179,5 +179,5 @@ struct FlatMap: View {
         (camera.x, camera.z) = (x - ox / n, z - oy / n)
         Haptics.tap()
     }
-    private func clamp(_ s: Double) -> Double { min(max(s, 1 / (pixels * Double(2 << info.maxZoom))), 24) }
+    private func clamp(_ s: Double) -> Double { min(max(s, 1.0 / (Double(pixels) * Double(2 << info.maxZoom))), 24.0) }
 }
