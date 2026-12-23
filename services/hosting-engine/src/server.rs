@@ -359,9 +359,10 @@ impl Server {
             self.rt.lock().unwrap().uuids.insert(c[1].into(), c[2].to_lowercase());
         } else if let Some(c) = join.captures(msg) {
             let name = c[1].to_string();
+            let cached = self.cached_uuid(&name);
             let u = {
                 let mut rt = self.rt.lock().unwrap();
-                let u = rt.uuids.get(&name).cloned();
+                let u = rt.uuids.get(&name).cloned().or(cached);
                 rt.players.insert(name.clone(), Online { uuid: u.clone(), since: crate::db::now(), ..Default::default() });
                 u
             };
@@ -394,6 +395,11 @@ impl Server {
                 a.edit(&s, |c| c.first_run_commands.clear()).ok();
             });
         }
+    }
+
+    /// Not every version logs a player's id; the server's own user cache has it too.
+    fn cached_uuid(&self, name: &str) -> Option<String> {
+        tracking::known_names(&self.dir()).into_iter().find(|(_, n)| n == name).map(|(u, _)| u)
     }
 
     pub fn push_players(&self, app: &App) {
@@ -444,6 +450,9 @@ impl Server {
             tracking::Reply::Dimension(n, d) => {
                 let Some(o) = rt.players.get_mut(&n) else { return true };
                 let Some([x, y, z]) = o.pos.take() else { return true };
+                if o.uuid.is_none() {
+                    o.uuid = self.cached_uuid(&n);
+                }
                 let p = PlayerPosition { name: n, uuid: o.uuid.clone(), x, y, z, yaw: o.yaw, dimension: d, online: true, updated: chrono::Utc::now().timestamp_millis(), accuracy: "live".into() };
                 o.live = Some(p.clone());
                 drop(rt);
@@ -483,7 +492,9 @@ fn split_line(l: &str) -> (&'static str, &str) {
     };
     let head = m.as_str();
     let level = if head.contains("ERROR]") || head.contains("FATAL]") { "ERROR" } else if head.contains("WARN]") { "WARN" } else if head.contains("DEBUG]") { "DEBUG" } else { "INFO" };
-    (level, &l[m.end()..])
+    // 26.x marks announcements and command output this way; what players type is never marked so.
+    let msg = &l[m.end()..];
+    (level, msg.strip_prefix("System chat: ").unwrap_or(msg))
 }
 
 /// Remove ANSI escapes, § colour codes and control characters.
@@ -567,6 +578,8 @@ mod tests {
     #[test]
     fn log_styles() {
         assert_eq!(split_line("[12:00:01] [Server thread/INFO]: Steve joined the game"), ("INFO", "Steve joined the game"));
+        assert_eq!(split_line("[02:07:00] [Server thread/INFO]: System chat: Steve joined the game"), ("INFO", "Steve joined the game"));
+        assert_eq!(split_line("[02:07:00] [Server thread/INFO]: <Eve> System chat: Steve joined the game").1, "<Eve> System chat: Steve joined the game");
         assert_eq!(split_line("[12:00:01 WARN]: Can't keep up!"), ("WARN", "Can't keep up!"));
         assert_eq!(split_line("[23Dec2026 12:00:01.123] [Server thread/ERROR] [net.minecraft.server/]: boom"), ("ERROR", "boom"));
         assert_eq!(split_line("[12:00:01] [Server thread/INFO] [minecraft/DedicatedServer]: Done (3.1s)! For help"), ("INFO", "Done (3.1s)! For help"));

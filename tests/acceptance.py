@@ -738,6 +738,8 @@ def platform(sw, ver):
                 print("join attempt", packs, j.log[-6:], flush=True)
             try:
                 wait(lambda: c("GET", f"/servers/{s}")["players"], 25, "the player to join")
+                assert "Percentiles: P50" not in console(c, s, 200), "engine queries must stay out of the console"
+                wait(lambda: c("GET", f"/servers/{s}")["players"][0]["uuid"], 15, "the player's id")
                 live = lambda: next((q for q in c("GET", f"/servers/{s}/positions") if q["accuracy"] == "live"), None)
                 q = wait(live, 12, "a live position")
                 c("POST", f"/servers/{s}/command", {"command": "tp zmftester ~40 ~ ~"})
