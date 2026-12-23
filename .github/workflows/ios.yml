@@ -9,19 +9,30 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  group: iphone-app-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   PROJECT: apps/ios/ZMFServerHosting.xcodeproj
 
 jobs:
+  # Built on two independent runner pools: either one is enough when the other has no capacity.
   ipa:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15-intel]
+    name: ipa (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
-      - run: xcodebuild -version
+      - name: Select the newest Xcode 26
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi
+          xcodebuild -version
+          xcodebuild -showsdks | grep iphoneos
       - name: Build for a real iPhone, unsigned
         run: |
           set -o pipefail
@@ -41,6 +52,7 @@ jobs:
       - uses: actions/upload-artifact@v5
         with:
           name: ZMF-Server-Hosting-IPA-unsigned
+          overwrite: true
           path: dist/*
           if-no-files-found: error
       # Only when the repository owner has added their own Apple signing files as secrets.
@@ -56,7 +68,7 @@ jobs:
           echo "made=1" >> "$GITHUB_OUTPUT"
       - if: steps.sign.outputs.made
         uses: actions/upload-artifact@v5
-        with: { name: ZMF-Server-Hosting-IPA-signed, path: signed/*.ipa, if-no-files-found: error }
+        with: { name: ZMF-Server-Hosting-IPA-signed, overwrite: true, path: signed/*.ipa, if-no-files-found: error }
 
   test:
     runs-on: macos-26
