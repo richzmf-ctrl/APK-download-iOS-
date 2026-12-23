@@ -49,7 +49,7 @@ The Windows installer, service under a restricted account, service restart and u
 - SFTP connections to external servers.
 - Live Activities.
 - Remote push notifications.
-- Hosting on the iPhone itself ([why](documentation/IPHONE-HOSTING.md)).
+- Hosting on the iPhone itself: measured as unplayable without JIT; untested with it ([details](documentation/IPHONE-HOSTING.md)).
 - Public map links without signing in; players choosing their own map visibility.
 - Automatic Playit.gg setup. The app explains the steps instead.
 

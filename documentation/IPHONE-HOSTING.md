@@ -1,15 +1,29 @@
 # Mode C: hosting on the iPhone itself
 
-**Result: not included in V0.1.0.** This is an assessment from Apple's published platform rules. No prototype was built.
+**Not included in V0.1.0.** Without JIT it is too slow to play. With JIT it may be possible while the app stays open,
+but nothing here has been built or tested on an iPhone.
 
-1. **No Java process.** iOS apps can't start other programs, and there is no supported Java runtime for iOS. A server
-   would need a Java VM embedded in the app.
-2. **No JIT.** Java is fast because it generates machine code at run time. iOS only allows that with a debugger-style
-   entitlement that sideloaded apps can't hold permanently. Without it, Java runs interpreted, many times slower.
-3. **Suspension.** iOS suspends an app soon after it leaves the screen. Background tasks are short and scheduled by
-   the system. The background modes that last longer are for audio, navigation and VPN apps; using them to keep a
-   server alive would be misuse, so this project doesn't.
-4. **Memory.** The system ends apps that use too much. A modern server with a world wants most of what an app may use.
+## Measured without JIT
 
-It could therefore only run a small, slow server while the app stays open. The app says nothing about hosting on
-the phone, rather than offering a mode that wouldn't hold up.
+iOS normally stops apps from generating machine code, which is how Java gets its speed. The workflow *iPhone hosting
+feasibility* runs genuine servers on a 64-bit ARM Linux machine, once normally and once with Java's Zero interpreter,
+the kind of Java that iOS permits (23 December 2026). An iPhone's processor is faster than that machine, but not by
+anything near the gap below.
+
+| Server | Start, normal | Start, no JIT | New area, normal | New area, no JIT |
+|---|---|---|---|---|
+| Vanilla 1.12.2 | 9 s | 594 s | not measured | not measured |
+| Vanilla 1.21.11 | 10 s | 371 s | 10 s | not ready after 400 s |
+| Vanilla 26.4.1 | 11 s | 207 s | 6 s | not ready after 400 s |
+| Paper 1.21.11 | 16 s | not started after 900 s | 11 s | not measured |
+
+"New area" is generating about 170 chunks. A server has 50 ms per tick; Vanilla 26.4.1 without JIT took up to 2,782 ms.
+
+## What remains with JIT
+
+- A helper app has to enable JIT each time, and iOS updates can break that. Setting it up may need a computer.
+- iOS suspends an app soon after it leaves the screen, so the server stops when the phone is locked or another app opens.
+  Audio, location and VPN background modes are not misused to prevent this.
+- iOS ends apps that use too much memory. Normal servers used 0.6 to 1.6 GB here with nobody online.
+- iOS apps can't start other programs, so Java must run inside the app. Spigot's BuildTools and the Forge installers
+  start their own programs and would need another approach.
