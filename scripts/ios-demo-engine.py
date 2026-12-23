@@ -17,12 +17,7 @@ if len(sys.argv) > 2:
     a, _ = t.create(c, "New Beginnings", "vanilla", sys.argv[2], heap=1536)
     t.create(c, "ZMF Omniverse", "fabric", sys.argv[2], start=False)
     t.wait_state(c, a, "running")
-    c("POST", f"/servers/{a}/action", {"action": "save"})
-    c("POST", f"/servers/{a}/map/refresh")
-    def rendered():
-        d = [d for d in c("GET", f"/servers/{a}/map")["dimensions"] if d["key"] == "overworld"]
-        return d and d[0]["chunks"] > 0 and d[0]["pending"] == 0
-    t.wait(rendered, 180, "a rendered map")
+    t.mapped(c, a)
 for i in range(3):
     with open(os.path.join(data, f"link-{i}"), "w") as f:
         q = e.link("owner")

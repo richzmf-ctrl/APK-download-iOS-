@@ -184,6 +184,26 @@ def create(c, name, sw, ver, heap=1536, start=True, props=None, **k):
     return s["config"]["id"], s["config"]["port"]
 
 
+def mapped(c, s, secs=240):
+    """Wait for a rendered overworld. Since 1.20.5 Minecraft generates hardly any terrain until
+    somebody joins, so ask the game itself to load the area around spawn."""
+    end, i = time.time() + secs, 0
+    while time.time() < end:
+        m = c("GET", f"/servers/{s}/map")
+        d = next((d for d in m["dimensions"] if d["key"] == "overworld"), None)
+        if d and d["chunks"] > 150 and not d["pending"]:
+            return m
+        if i == 0 and (not d or d["chunks"] <= 150):
+            x, _, z = m["world"]["spawn"] or (0, 0, 0)
+            c("POST", f"/servers/{s}/command", {"command": f"forceload add {x - 112} {z - 112} {x + 127} {z + 127}"})
+        if i % 10 == 0:
+            c("POST", f"/servers/{s}/action", {"action": "save"})
+            c("POST", f"/servers/{s}/map/refresh")
+        i += 1
+        time.sleep(1)
+    raise AssertionError(f"no complete map after {secs}s: {json.dumps(m)[:600]}\n{console(c, s, 8)}")
+
+
 def png(b):
     """Decode an 8-bit RGBA PNG into (w, h, pixel(x, y))."""
     assert b[:8] == b"\x89PNG\r\n\x1a\n"
@@ -343,13 +363,7 @@ def dual():
     for k, label in (("a", newest), ("b", "1.12.2")):
         @check(f"14 Real terrain is rendered without a mod or plugin ({label})")
         def t():
-            c("POST", f"/servers/{S[k]}/action", {"action": "save"})
-            c("POST", f"/servers/{S[k]}/map/refresh")
-            def ready():
-                m = c("GET", f"/servers/{S[k]}/map")
-                d = next((d for d in m["dimensions"] if d["key"] == "overworld"), None)
-                return m if d and d["chunks"] > 50 and d["pending"] == 0 else None
-            m = wait(ready, 90, "overworld tiles")
+            m = mapped(c, S[k])
             d = m["dimensions"][0]
             sp = m["world"]["spawn"]
             assert sp, f"no spawn in level.dat: {m['world']}"
@@ -569,9 +583,7 @@ def platform(sw, ver):
         v = ping(port)["version"]["name"]
         cfg = c("GET", f"/servers/{s}")["config"]
         note = f"{cfg['loader_version'] or ''} · Java {cfg['java_major']} · reports \"{v}\""
-        c("POST", f"/servers/{s}/action", {"action": "save"})
-        c("POST", f"/servers/{s}/map/refresh")
-        m = wait(lambda: next((x for x in c("GET", f"/servers/{s}/map")["dimensions"] if x["key"] == "overworld" and x["chunks"] > 50 and not x["pending"]), None), 120, "map tiles")
+        m = next(x for x in mapped(c, s)["dimensions"] if x["key"] == "overworld")
         unk = c("GET", f"/servers/{s}/map")["unknown_blocks"]
         note += f" · map {m['chunks']} chunks" + (f", unsupported blocks {unk}" if unk else "")
         c("POST", f"/servers/{s}/action", {"action": "stop"})
@@ -609,8 +621,7 @@ def service(exe):
         assert "ZMFHostingEngine" in who, f"java runs as {who!r}"
         c("POST", f"/servers/{s}/backups", {"note": ""})
         wait(lambda: c("GET", f"/servers/{s}/backups"), 120, "a backup on Windows")
-        c("POST", f"/servers/{s}/map/refresh")
-        wait(lambda: any(d["chunks"] > 50 for d in c("GET", f"/servers/{s}/map")["dimensions"]), 90, "map tiles on Windows")
+        mapped(c, s)
         subprocess.check_call(["sc.exe", "stop", "ZMFHostingEngine"], stdout=subprocess.DEVNULL)
         wait(lambda: "STOPPED" in subprocess.run(["sc.exe", "query", "ZMFHostingEngine"], capture_output=True, text=True).stdout, 150, "the service to stop")
         assert "java.exe" not in subprocess.run(["tasklist"], capture_output=True, text=True).stdout, "java left running"

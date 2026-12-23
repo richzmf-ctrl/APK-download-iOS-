@@ -59,7 +59,7 @@ struct MapScreen: View {
             } else if let error { ContentUnavailableView("Couldn't load the map", systemImage: "map", description: Text(error)) }
             else if info == nil { ProgressView() }
             else {
-                ContentUnavailableView(info?.enabled == false ? "Map rendering is off" : "Nothing mapped yet", systemImage: "map", description: Text(info?.enabled == false ? "Turn it on in the server's settings." : "Terrain appears after Minecraft has saved the world for the first time."))
+                ContentUnavailableView(info?.enabled == false ? "Map rendering is off" : "Nothing mapped yet", systemImage: "map", description: Text(info?.enabled == false ? "Turn it on in the server's settings." : "Terrain appears once a player has joined and Minecraft has saved the world. Recent versions generate almost nothing before that."))
             }
         }
         .safeAreaInset(edge: .bottom) { if dimension != nil { controls } }
