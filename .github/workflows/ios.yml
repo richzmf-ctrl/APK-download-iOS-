@@ -71,10 +71,19 @@ jobs:
         with: { name: ZMF-Server-Hosting-IPA-signed, overwrite: true, path: signed/*.ipa, if-no-files-found: error }
 
   test:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15-intel]
+    name: test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
+      - run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          if [ -n "$X" ]; then sudo xcode-select -s "$X"; fi
+          xcrun simctl list runtimes
       - run: rustup show
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --release --locked -p zmf-hosting-engine
@@ -110,6 +119,6 @@ jobs:
           ls -la shots
       - uses: actions/upload-artifact@v5
         if: always()
-        with: { name: screenshots, path: shots, retention-days: 14 }
+        with: { name: 'screenshots-${{ matrix.os }}', path: shots, retention-days: 14 }
       - if: failure()
         run: tail -40 "$RUNNER_TEMP/zmf/out.log" || true
