@@ -36,7 +36,7 @@ struct CreateServerView: View {
     struct World {
         var seed = "", type = "normal", file: URL?
         var gamemode = "survival", difficulty = "normal", hardcore = false, pvp = true, whitelist = true, commandBlocks = false
-        var slots = 20, view = 10, simulation = 8, spawnProtection = 16, border = ""
+        var slots = 20, online = true, view = 10, simulation = 8, spawnProtection = 16, border = ""
         var keepInventory = false, daylight = true, weather = true, griefing = true, mobs = true
     }
     private let titles = ["Name", "Software", "World", "Gameplay", "Hardware", "Review"]
@@ -156,8 +156,9 @@ struct CreateServerView: View {
             }
             Section {
                 Toggle("Whitelist", isOn: $world.whitelist)
+                Toggle("Online Mode", isOn: $world.online)
                 Stepper("Player slots: \(world.slots)", value: $world.slots, in: 1...200)
-            } footer: { Text("Slots are a limit, not a promise. How many players your computer can carry depends on its hardware.") }
+            } footer: { Text((world.online ? "" : "With online mode off, Minecraft accounts aren't checked: anyone can join under any name, even past the whitelist. ") + "Slots are a limit, not a promise. How many players your computer can carry depends on its hardware.") }
             Section("World") {
                 Stepper("View distance: \(world.view) chunks", value: $world.view, in: 3...32)
                 Stepper("Simulation distance: \(world.simulation) chunks", value: $world.simulation, in: 3...32)
@@ -207,7 +208,7 @@ struct CreateServerView: View {
         r.name = r.name.trimmingCharacters(in: .whitespaces)
         r.properties = [
             "gamemode": world.gamemode, "difficulty": world.difficulty, "hardcore": "\(world.hardcore)", "pvp": "\(world.pvp)", "white-list": "\(world.whitelist)", "enforce-whitelist": "\(world.whitelist)",
-            "enable-command-block": "\(world.commandBlocks)", "max-players": "\(world.slots)", "view-distance": "\(world.view)", "simulation-distance": "\(world.simulation)", "spawn-protection": "\(world.spawnProtection)", "level-type": world.type,
+            "enable-command-block": "\(world.commandBlocks)", "max-players": "\(world.slots)", "online-mode": "\(world.online)", "view-distance": "\(world.view)", "simulation-distance": "\(world.simulation)", "spawn-protection": "\(world.spawnProtection)", "level-type": world.type,
         ]
         if !world.seed.isEmpty { r.properties["level-seed"] = world.seed }
         if !new.description.isEmpty { r.properties["motd"] = String(new.description.replacingOccurrences(of: "\n", with: " ").prefix(200)) }

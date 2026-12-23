@@ -81,7 +81,7 @@ pub fn validate(set: &BTreeMap<String, String>) -> Result<()> {
         match k.as_str() {
             "server-port" => bail!("change the port in the server's connection settings"),
             "enable-rcon" | "rcon.port" | "rcon.password" => bail!("RCON stays off: the engine manages the server directly and RCON is unencrypted"),
-            "online-mode" if v != "true" => bail!("online-mode verifies Minecraft accounts and stays on"),
+            "online-mode" if !["true", "false"].contains(&v.as_str()) => bail!("online-mode must be true or false"),
             "level-name" if v.contains(['/', '\\']) || v.contains("..") || v.trim().is_empty() => bail!("invalid world folder name"),
             _ => {}
         }
@@ -148,7 +148,8 @@ mod tests {
     }
     #[test]
     fn rules() {
-        assert!(validate(&m(&[("online-mode", "false")])).is_err());
+        assert!(validate(&m(&[("online-mode", "false")])).is_ok());
+        assert!(validate(&m(&[("online-mode", "no")])).is_err());
         assert!(validate(&m(&[("enable-rcon", "true")])).is_err());
         assert!(validate(&m(&[("motd", "a\nenable-rcon=true")])).is_err());
         assert!(validate(&m(&[("pvp", "true")])).is_ok());

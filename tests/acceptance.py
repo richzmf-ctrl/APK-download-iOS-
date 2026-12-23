@@ -412,7 +412,7 @@ def offline():
         assert "EULA" in refused(400, owner, "POST", "/servers", base)
         assert "memory" in refused(400, owner, "POST", "/servers", {**base, "accept_eula": True, "resources": {"max_heap_mb": 100}})
         assert "not allowed" in refused(400, owner, "POST", "/servers", {**base, "accept_eula": True, "resources": {"extra_jvm_args": ["-javaagent:x.jar"]}})
-        assert "online-mode" in refused(400, owner, "POST", "/servers", {**base, "accept_eula": True, "properties": {"online-mode": "false"}})
+        assert "online-mode" in refused(400, owner, "POST", "/servers", {**base, "accept_eula": True, "properties": {"online-mode": "maybe"}})
     t()
 
     @check("22f Repeated guessing is blocked")

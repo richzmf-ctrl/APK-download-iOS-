@@ -51,7 +51,7 @@ or losing it changes nothing on the computer.
 - Tokens are stored as hashes on the computer and in the Keychain on the phone. Revoking a device takes effect at once.
 - Roles: read-only, moderator, administrator, owner. Refused and changing requests are written to the audit log.
 - Console input is passed to Minecraft's standard input. No shell is involved.
-- Account verification (`online-mode`) is on by default, and the settings refuse to turn it off or to enable RCON.
+- Account verification (`online-mode`) is on by default. The owner can turn it off after a warning. The settings refuse to enable RCON.
   An administrator can still edit `server.properties` by hand in the file manager.
 - The Windows service runs under its own restricted account, not as an administrator.
 - Plugins and mods are third-party programs. They run with that account's rights; the engine can't make them safe.

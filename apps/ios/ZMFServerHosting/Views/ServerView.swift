@@ -406,6 +406,7 @@ struct PropertiesView: View {
     var id: String
     @State private var changed: [String: String] = [:]
     @State private var search = ""
+    @State private var confirmOffline = false
     private static let choices = ["gamemode": ["survival", "creative", "adventure", "spectator"], "difficulty": ["peaceful", "easy", "normal", "hard"]]
 
     var body: some View {
@@ -433,7 +434,14 @@ struct PropertiesView: View {
     @ViewBuilder private func row(_ k: String, _ v: Binding<String>) -> some View {
         let name = k.replacingOccurrences(of: "-", with: " ").replacingOccurrences(of: ".", with: " ").capitalized
         if k == "online-mode" {
-            LabeledContent("Verify Minecraft accounts", value: "Always on")
+            VStack(alignment: .leading, spacing: 4) {
+                Toggle("Online Mode", isOn: Binding(get: { v.wrappedValue != "false" }, set: { if $0 { v.wrappedValue = "true" } else { confirmOffline = true } }))
+                Text(v.wrappedValue == "false" ? "Off: Minecraft accounts aren't checked. Anyone can join under any name, including an operator's." : "Minecraft accounts are checked when players join.")
+                    .font(.caption).foregroundStyle(v.wrappedValue == "false" ? AnyShapeStyle(.orange) : AnyShapeStyle(.secondary))
+            }
+            .confirmationDialog("Turn online mode off?", isPresented: $confirmOffline, titleVisibility: .visible) {
+                Button("Turn Off", role: .destructive) { v.wrappedValue = "false" }
+            } message: { Text("Anyone who reaches the server can use any player's name, even yours, and the whitelist can't stop that. Players also get new IDs, so existing inventories can appear empty.") }
         } else if let o = Self.choices[k], o.contains(v.wrappedValue) {
             Picker(name, selection: v) { ForEach(o, id: \.self) { Text($0.capitalized) } }
         } else if ["true", "false"].contains(v.wrappedValue) {
