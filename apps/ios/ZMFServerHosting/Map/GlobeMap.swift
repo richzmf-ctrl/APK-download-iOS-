@@ -53,6 +53,7 @@ private struct GlobeScene: UIViewRepresentable {
     var open: (Double, Double) -> Void
 
     final class Coordinator: NSObject {
+        nonisolated deinit {}
         let globe = SCNNode()
         var projection: GlobeProjection?
         var open: (Double, Double) -> Void = { _, _ in }

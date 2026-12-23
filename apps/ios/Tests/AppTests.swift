@@ -25,6 +25,16 @@ import XCTest
         XCTAssertTrue(Keychain.save(nil))
         XCTAssertNil(Keychain.load())
     }
+    /// Releasing any of these used to crash the app on some iOS 26 toolchains.
+    func testObjectsCanBeReleased() {
+        for _ in 0..<20 {
+            _ = Store()
+            _ = API(Connection(host: "h", port: 1, fingerprint: fp, token: "t", role: .admin, engineName: "", deviceId: ""))
+            _ = TileStore()
+            _ = MapCamera()
+            _ = TerrainScene()
+        }
+    }
     func testIPv6Address() { XCTAssertEqual(API.url("fd00::1", 8443).absoluteString, "https://[fd00::1]:8443/api/v1/") }
 
     func testNewServerKeys() throws {

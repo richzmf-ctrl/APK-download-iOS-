@@ -177,6 +177,7 @@ struct Scanner: UIViewControllerRepresentable {
     func updateUIViewController(_: Controller, context: Context) {}
 
     final class Controller: UIViewController, AVCaptureMetadataOutputObjectsDelegate {
+        nonisolated deinit {}
         private let found: (String) -> Void
         nonisolated(unsafe) private let session = AVCaptureSession()
         private var layer: AVCaptureVideoPreviewLayer?

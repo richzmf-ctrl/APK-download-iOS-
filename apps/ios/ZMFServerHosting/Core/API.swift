@@ -65,7 +65,8 @@ final class API {
         cfg.httpMaximumConnectionsPerHost = 8
         session = URLSession(configuration: cfg, delegate: Pinning(c.fingerprint), delegateQueue: nil)
     }
-    deinit { session.invalidateAndCancel() }
+    // See NOTE in Store.swift: main-actor deinits crash on some iOS 26 toolchains.
+    nonisolated deinit { session.invalidateAndCancel() }
 
     static func url(_ host: String, _ port: Int) -> URL {
         let h = host.contains(":") && !host.hasPrefix("[") ? "[\(host)]" : host

@@ -4,7 +4,10 @@ import SwiftUI
 import UserNotifications
 
 /// App state: one paired engine, kept current over its WebSocket.
+// NOTE: Xcode 26.3 and older can free the wrong pointer when an object with an (implicitly) main-actor
+// deinit is released, which crashes the app. Every class here therefore declares a nonisolated one.
 @Observable final class Store {
+    nonisolated deinit {}
     enum Link: Equatable { case connecting, online, offline(String) }
 
     private(set) var api: API?

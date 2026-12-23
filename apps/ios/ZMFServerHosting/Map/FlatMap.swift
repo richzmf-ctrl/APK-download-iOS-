@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Loads and keeps map tiles. A tile stays visible until its newer version has arrived.
 @Observable final class TileStore {
+    nonisolated deinit {}
     struct Key: Hashable { var zoom, x, z: Int }
     private(set) var images: [Key: Image] = [:]
     @ObservationIgnored private var missing: Set<Key> = []

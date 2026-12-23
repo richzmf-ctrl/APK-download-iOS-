@@ -81,6 +81,7 @@ struct SolidMap: UIViewRepresentable {
 
 /// Streams terrain with a quadtree of detail levels around the camera.
 final class TerrainScene: NSObject, UIGestureRecognizerDelegate {
+    nonisolated deinit {}
     struct Key: Hashable { var lod, x, z: Int; var span: Int { 64 << lod } }
     let view = SCNView()
     private(set) var path = ""
