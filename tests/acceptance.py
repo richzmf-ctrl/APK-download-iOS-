@@ -191,6 +191,70 @@ def ping_once(port):
         return json.loads(f.read(rv()))
 
 
+class Joiner(threading.Thread):
+    """A minimal player: speaks the login and configuration phases (stable since 1.20.5) of any
+    newer protocol and then stands still. Minecraft drops it after 15-30 s without keep-alives."""
+    def __init__(self, port, name):
+        super().__init__(daemon=True)
+        self.port, self.pname, self.log, self.playing = port, name, [], False
+        self.proto = ping(port)["version"]["protocol"]
+
+    def run(self):
+        try:
+            self.go()
+        except Exception as e:
+            self.log.append(repr(e))
+
+    def go(self):
+        def vi(n):
+            o = b""; n &= 0xffffffff
+            while True:
+                b = n & 0x7f; n >>= 7; o += bytes([b | (0x80 if n else 0)])
+                if not n: return o
+        s = socket.create_connection(("127.0.0.1", self.port), 30); f = s.makefile("rb")
+        comp = -1
+        def rv(f=f):
+            v = i = 0
+            while True:
+                b = f.read(1)
+                if not b: raise EOFError("connection closed by the server")
+                v |= (b[0] & 0x7f) << i; i += 7
+                if b[0] < 128: return v
+        def send(pid, body=b""):
+            d = vi(pid) + body
+            if comp >= 0: d = vi(0) + d if len(d) < comp else vi(len(d)) + zlib.compress(d)
+            s.sendall(vi(len(d)) + d)
+        def recv():
+            d = f.read(rv())
+            if comp >= 0:
+                b = io.BytesIO(d); n = rv(b); d = b.read()
+                if n: d = zlib.decompress(d)
+            b = io.BytesIO(d); return rv(b), b.read()
+        st = lambda t: vi(len(t.encode())) + t.encode()
+        md = bytearray(hashlib.md5(("OfflinePlayer:" + self.pname).encode()).digest())
+        md[6] = md[6] & 0x0f | 0x30; md[8] = md[8] & 0x3f | 0x80
+        send(0, vi(self.proto) + st("127.0.0.1") + struct.pack(">H", self.port) + vi(2))
+        send(0, st(self.pname) + bytes(md))
+        while True:  # login
+            pid, d = recv()
+            self.log.append(f"login {pid} {d[:120]!r}")
+            if pid == 3: comp = rv(io.BytesIO(d))
+            elif pid == 2: send(3); break
+            else: raise ValueError("login refused")
+        send(0, st("en_us") + b"\x05" + vi(0) + b"\1\x7f" + vi(1) + b"\0\1" + vi(0))
+        while True:  # configuration
+            pid, d = recv()
+            self.log.append(f"config {pid} {len(d)}")
+            if pid == 2: raise ValueError(f"disconnected: {d[:300]!r}")
+            if pid == 3: send(3); break
+            if pid == 4: send(4, d)
+            if pid == 5: send(5, d)
+            if pid == 14: send(7, vi(0))  # no built-in data packs: the server sends everything
+            if pid == 19: send(9)  # code of conduct
+        self.playing = True
+        while recv(): pass
+
+
 def create(c, name, sw, ver, heap=1536, start=True, props=None, **k):
     p = {"view-distance": "5", "spawn-protection": "0", **(props or {})}
     s = c("POST", "/servers", {"name": name, "software": sw, "mc_version": ver, "accept_eula": True, "start_after_install": start,
@@ -644,6 +708,29 @@ def platform(sw, ver):
         m = next(x for x in mapped(c, s)["dimensions"] if x["key"] == "overworld")
         unk = c("GET", f"/servers/{s}/map")["unknown_blocks"]
         note += f" · map {m['chunks']} chunks" + (f", unsupported blocks {unk}" if unk else "")
+        if os.environ.get("ZMF_JOIN"):
+            # A client without a Minecraft account needs offline mode; only this throwaway server gets it.
+            c("POST", f"/servers/{s}/action", {"action": "stop"})
+            wait_state(c, s, "stopped", 180)
+            f = c.raw("GET", f"/servers/{s}/files/content?path=server.properties")[0]
+            assert b"online-mode=true" in f, "account verification must be on by default"
+            c.raw("PUT", f"/servers/{s}/files/content?path=server.properties", f.replace(b"online-mode=true", b"online-mode=false"))
+            c("POST", f"/servers/{s}/action", {"action": "start"})
+            wait_state(c, s, "running", 600)
+            j = Joiner(port, "ZMFTester"); j.start()
+            try:
+                wait(lambda: c("GET", f"/servers/{s}")["players"], 25, "the player to join")
+                live = lambda: next((q for q in c("GET", f"/servers/{s}/positions") if q["accuracy"] == "live"), None)
+                q = wait(live, 12, "a live position")
+                c("POST", f"/servers/{s}/command", {"command": "tp ZMFTester ~40 ~ ~"})
+                wait(lambda: (live() or q)["x"] - q["x"] > 30, 10, "the marker to follow a teleport")
+            except AssertionError as x:
+                raise AssertionError(f"{x}\n{j.log[-12:]}\n{console(c, s, 12)}")
+            wait(lambda: not c("GET", f"/servers/{s}")["players"], 60, "the player to leave")
+            time.sleep(2)
+            z = next(z for z in c("GET", f"/servers/{s}/positions") if z["name"] == "ZMFTester")
+            assert z["accuracy"] == "last_saved" and c("GET", f"/servers/{s}/players/{z['uuid']}")["inventory"] is not None, z
+            note += " · a player joined, live position tracked, saved data read"
         c("POST", f"/servers/{s}/action", {"action": "stop"})
         wait_state(c, s, "stopped", 180)
         proj = {"paper": ("plugin", "luckperms"), "fabric": ("mod", "lithium"), "neoforge": ("mod", "lithium")}.get(sw)

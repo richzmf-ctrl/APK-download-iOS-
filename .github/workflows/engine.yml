@@ -76,14 +76,14 @@ jobs:
           - { sw: vanilla, ver: 1.19.4 }
           - { sw: vanilla, ver: 1.20.6 }
           - { sw: vanilla, ver: 1.21.11 }
-          - { sw: vanilla, ver: 26.4.1 }
+          - { sw: vanilla, ver: 26.4.1, join: "1" }
           - { sw: paper, ver: 1.12.2 }
           - { sw: paper, ver: 1.21.11, content: "1" }
           - { sw: paper, ver: latest }
           - { sw: purpur, ver: latest }
           - { sw: spigot, ver: latest }
           - { sw: fabric, ver: 1.21.11, content: "1" }
-          - { sw: fabric, ver: latest }
+          - { sw: fabric, ver: 26.4.1, join: "1", content: "1" }
           - { sw: quilt, ver: 1.21.1 }
           - { sw: forge, ver: 1.12.2 }
           - { sw: forge, ver: 1.20.1 }
@@ -99,6 +99,7 @@ jobs:
       - run: python3 tests/acceptance.py platform ${{ matrix.sw }} ${{ matrix.ver }}
         env:
           ZMF_CONTENT: ${{ matrix.content }}
+          ZMF_JOIN: ${{ matrix.join }}
 
   windows:
     runs-on: windows-latest

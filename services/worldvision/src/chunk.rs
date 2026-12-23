@@ -11,7 +11,7 @@ pub struct Section {
     pub palette: Vec<Arc<Block>>,
     /// yzx order.
     pub blocks: Box<[u16; 4096]>,
-    /// 4×4×4 biome tints when biomes are three-dimensional.
+    /// Biome palette index per 4×4×4 cell (64 entries) or, since 26.x, per block (4096).
     biomes: Option<Vec<u8>>,
     tints: Vec<(Rgb, Rgb)>,
 }
@@ -53,13 +53,19 @@ fn bits_for(len: usize, min: usize) -> usize {
     ((usize::BITS - len.saturating_sub(1).leading_zeros()) as usize).max(min)
 }
 
+/// Palette entry: `{Name, Properties}` until 1.21, plain text such as `minecraft:oak_log[axis=y]` in 26.x.
+fn block_name(p: &Nbt) -> &str {
+    let n = p.str().or_else(|| p.get("Name").or(p.get("name")).or(p.get("")).and_then(Nbt::str)).unwrap_or("minecraft:air");
+    n.split('[').next().unwrap_or(n)
+}
+
 impl Chunk {
     /// `Ok(None)`: the chunk exists but has not finished generating.
     pub fn parse(raw: &[u8], reg: &Registry) -> Result<Option<Chunk>> {
         let root = nbt::parse(raw)?;
         let version = root.get("DataVersion").and_then(Nbt::i64).unwrap_or(0);
         let level = root.get("Level").unwrap_or(&root);
-        if let Some(s) = level.get("Status").and_then(Nbt::str) {
+        if let Some(s) = level.get("Status").or(level.get("status")).and_then(Nbt::str) {
             let s = s.trim_start_matches("minecraft:");
             if !["full", "fullchunk", "postprocessed", "spawn", "light", "initialize_light", "heightmaps", "mobs_spawned", "finalized"].contains(&s) {
                 return Ok(None);
@@ -120,7 +126,7 @@ impl Chunk {
             None => (s.get("Palette"), s.get("BlockStates")),
         };
         let Some(pal) = pal.map(Nbt::list).filter(|p| !p.is_empty()) else { return Ok(None) };
-        let palette: Vec<_> = pal.iter().map(|p| reg.get(p.get("Name").and_then(Nbt::str).unwrap_or("minecraft:air"))).collect();
+        let palette: Vec<_> = pal.iter().map(|p| reg.get(block_name(p))).collect();
         let mut out = Box::new([0u16; 4096]);
         if let Some(d) = data.and_then(Nbt::longs).filter(|d| !d.is_empty() && palette.len() > 1) {
             let v = unpack(d, bits_for(palette.len(), 4), version >= PADDED_SINCE, 4096).context("truncated block data")?;
@@ -136,8 +142,9 @@ impl Chunk {
             let p = b.get("palette").map(Nbt::list).unwrap_or(&[]);
             tints = p.iter().map(|n| blocks::biome_tint(n.str().unwrap_or(""))).collect();
             if !tints.is_empty() {
+                let bits = bits_for(tints.len(), 1);
                 let v = match b.get("data").and_then(Nbt::longs) {
-                    Some(d) if tints.len() > 1 => unpack(d, bits_for(tints.len(), 1), true, 64),
+                    Some(d) if tints.len() > 1 => unpack(d, bits, true, if d.len() >= 4096usize.div_ceil(64 / bits) { 4096 } else { 64 }),
                     _ => Some(vec![0; 64]),
                 };
                 let last = tints.len() - 1;
@@ -165,7 +172,10 @@ impl Chunk {
         }
         let sec = usize::try_from((y >> 4) - self.min_section).ok().and_then(|i| self.sections.get(i)?.as_ref());
         let (g, f) = sec
-            .and_then(|s| s.biomes.as_ref().map(|b| s.tints[b[(y & 15) as usize / 4 * 16 + z / 4 * 4 + x / 4] as usize]))
+            .and_then(|s| s.biomes.as_ref().map(|b| {
+                let y = (y & 15) as usize;
+                s.tints[b[if b.len() == 4096 { y * 256 + z * 16 + x } else { y / 4 * 16 + z / 4 * 4 + x / 4 }] as usize]
+            }))
             .or_else(|| self.flat_biomes.as_ref().map(|b| b[z * 16 + x]))
             .unwrap_or_else(|| blocks::biome_tint("plains"));
         blocks::multiply(b.rgb, if b.tint == blocks::Tint::Grass { g } else { f })

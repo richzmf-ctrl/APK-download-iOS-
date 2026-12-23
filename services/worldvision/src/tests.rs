@@ -29,6 +29,29 @@ fn modern(extra: &str) -> Nbt {
     c(vec![("DataVersion", Nbt::Int(3955)), ("Status", Nbt::Str("minecraft:full".into())), ("sections", Nbt::List(vec![sec]))])
 }
 
+/// The 26.x layout: text palettes, lower-case status and one biome per block.
+#[test]
+fn reads_text_palettes_and_block_biomes() {
+    let mut longs = vec![0i64; 256];
+    longs[..16].fill(0x1111_1111_1111_1111);
+    let mut bio = vec![0i64; 64];
+    bio[..2].fill(-1); // z = 0..8 of y = 0 is desert
+    let s = |v: &str| Nbt::Str(v.into());
+    let sec = c(vec![
+        ("Y", Nbt::Byte(0)),
+        ("block_states", c(vec![("palette", Nbt::List(vec![s("minecraft:air"), s("minecraft:grass_block[snowy=false]")])), ("data", Nbt::Longs(longs))])),
+        ("biomes", c(vec![("palette", Nbt::List(vec![s("minecraft:swamp"), s("minecraft:desert")])), ("data", Nbt::Longs(bio))])),
+    ]);
+    let n = c(vec![("DataVersion", Nbt::Int(5141)), ("status", s("minecraft:full")), ("sections", Nbt::List(vec![sec.clone()]))]);
+    let ch = chunk::Chunk::parse(&nbt::write::to_bytes(&n), &Default::default()).unwrap().unwrap();
+    let b = ch.block(3, 0, 3).unwrap();
+    assert!(b.kind == blocks::Kind::Solid && b.tint == blocks::Tint::Grass);
+    assert!(ch.block(3, 1, 3).is_none_or(|b| b.kind == blocks::Kind::Air));
+    assert_ne!(ch.color(b, 3, 0, 3), ch.color(b, 3, 0, 12));
+    let n = c(vec![("status", s("minecraft:structure_starts")), ("sections", Nbt::List(vec![sec]))]);
+    assert!(chunk::Chunk::parse(&nbt::write::to_bytes(&n), &Default::default()).unwrap().is_none());
+}
+
 fn legacy() -> Nbt {
     let mut b = vec![0u8; 4096];
     b[..256].fill(35);
