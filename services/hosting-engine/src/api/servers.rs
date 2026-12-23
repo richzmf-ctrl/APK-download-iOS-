@@ -153,7 +153,7 @@ pub async fn command(State(api): S, a: Auth, Path(id): Path<String>, Json(p): Js
         tokio::spawn(async move { app.stop(&s).await });
         return ok();
     }
-    s.send(&c).await?;
+    s.send_typed(&c).await?;
     ok()
 }
 #[derive(Deserialize)]

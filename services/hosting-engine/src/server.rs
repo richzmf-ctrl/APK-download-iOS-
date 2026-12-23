@@ -54,6 +54,8 @@ pub struct Runtime {
     crashes: Vec<Instant>,
     /// Answers to the engine's own queries are kept out of the console until then.
     quiet_until: Option<Instant>,
+    /// A person asked something the engine also asks; its own queries pause so the answer is shown.
+    asked: Option<Instant>,
     exited: Option<watch::Receiver<bool>>,
 }
 
@@ -83,7 +85,7 @@ impl Server {
             cfg: RwLock::new(cfg),
             rt: Mutex::new(Runtime {
                 state, pid: None, started: None, players: Default::default(), uuids: Default::default(), metrics: Default::default(), progress: None, error: None, mspt: None, tps: None,
-                disk_mb: None, stdin: None, stop_requested: false, saw_stopping: false, crashes: vec![], quiet_until: None, exited: None,
+                disk_mb: None, stdin: None, stop_requested: false, saw_stopping: false, crashes: vec![], quiet_until: None, asked: None, exited: None,
             }),
             op: Default::default(),
             console: Default::default(),
@@ -144,9 +146,21 @@ impl Server {
         tx.send(cmd).await.map_err(|_| anyhow::anyhow!("the server console is closed"))
     }
 
+    /// Send a command typed by a person, and let its answer reach the console.
+    pub async fn send_typed(&self, cmd: &str) -> Result<()> {
+        let c = cmd.trim().trim_start_matches('/');
+        if ["data ", "minecraft:data ", "tick ", "tps", "execute "].iter().any(|p| c.starts_with(p)) {
+            let mut rt = self.rt.lock().unwrap();
+            rt.quiet_until = None;
+            rt.asked = Some(Instant::now());
+        }
+        self.send(cmd).await
+    }
+
     /// Send commands whose answers belong to the engine, not the console.
     async fn query(&self, cmds: &[String]) {
-        self.rt.lock().unwrap().quiet_until = Some(Instant::now() + Duration::from_secs(4));
+        // A server that is busy generating terrain can take many seconds to answer.
+        self.rt.lock().unwrap().quiet_until = Some(Instant::now() + Duration::from_secs(30));
         for c in cmds {
             if self.send(c).await.is_err() {
                 break;
@@ -547,7 +561,7 @@ async fn poll_players(s: Arc<Server>, _app: Arc<App>, pid: Option<u32>) {
             if rt.pid != pid || rt.pid.is_none() {
                 return;
             }
-            (rt.players.keys().cloned().collect::<Vec<_>>(), rt.state == ServerState::Running)
+            (rt.players.keys().cloned().collect::<Vec<_>>(), rt.state == ServerState::Running && rt.asked.is_none_or(|t| t.elapsed() > Duration::from_secs(5)))
         };
         if !ready {
             continue;

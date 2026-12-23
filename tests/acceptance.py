@@ -744,6 +744,8 @@ def platform(sw, ver):
                 q = wait(live, 12, "a live position")
                 c("POST", f"/servers/{s}/command", {"command": "tp zmftester ~40 ~ ~"})
                 wait(lambda: (live() or q)["x"] - q["x"] > 30, 10, "the marker to follow a teleport")
+                c("POST", f"/servers/{s}/command", {"command": "tick query"})
+                wait(lambda: "Average time per tick" in console(c, s, 60), 15, "the answer to a typed command")
             except AssertionError as x:
                 raise AssertionError(f"{x}\n{j.log[-12:]}\n{console(c, s, 45)}")
             wait(lambda: not c("GET", f"/servers/{s}")["players"], 60, "the player to leave")
