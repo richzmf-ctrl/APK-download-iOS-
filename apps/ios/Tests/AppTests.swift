@@ -16,6 +16,18 @@ import XCTest
         XCTAssertTrue(a.request("GET", "x", ["file": "a+b.jar"]).url!.absoluteString.hasSuffix("file=a%2Bb.jar"))
         XCTAssertEqual(a.request("GET", "x").value(forHTTPHeaderField: "Authorization"), "Bearer t")
     }
+    func testPairingSurvivesRelaunch() {
+        let before = Keychain.load()
+        defer { Keychain.save(before) }
+        XCTAssertTrue(Keychain.save(Connection(host: "h", port: 1, fingerprint: fp, token: "secret", role: .admin, engineName: "e", deviceId: "d")))
+        XCTAssertEqual(Keychain.load()?.token, "secret")
+        XCTAssertNotNil(Store().api, "a new launch must find the saved pairing")
+        XCTAssertTrue(Keychain.save(nil))
+        XCTAssertNil(Keychain.load())
+    }
+    func testAccentColor() {
+        XCTAssertNotNil(UIColor(named: "AccentColor"), "the app's green must be in the bundle")
+    }
     func testIPv6Address() { XCTAssertEqual(API.url("fd00::1", 8443).absoluteString, "https://[fd00::1]:8443/api/v1/") }
 
     func testNewServerKeys() throws {

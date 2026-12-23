@@ -194,8 +194,9 @@ def ping_once(port):
 class Joiner(threading.Thread):
     """A minimal player: speaks the login and configuration phases (stable since 1.20.5) of any
     newer protocol and then stands still. Minecraft drops it after 15-30 s without keep-alives."""
-    def __init__(self, port, name):
+    def __init__(self, port, name, packs=7):
         super().__init__(daemon=True)
+        self.packs = packs
         self.port, self.pname, self.log, self.playing = port, name, [], False
         self.proto = ping(port)["version"]["protocol"]
 
@@ -249,8 +250,9 @@ class Joiner(threading.Thread):
             if pid == 3: send(3); break
             if pid == 4: send(4, d)
             if pid == 5: send(5, d)
-            if pid == 14: send(7, vi(0))  # no built-in data packs: the server sends everything
-            if pid == 19: send(9)  # code of conduct
+            # The known-packs offer is recognised by content, since its number moved in 26.x.
+            # Answer that no built-in data packs are known: the server then sends everything.
+            if len(d) < 200 and b"\x09minecraft\x04core" in d: send(self.packs, vi(0))
         self.playing = True
         while recv(): pass
 
@@ -727,7 +729,13 @@ def platform(sw, ver):
             assert any("not_whitelisted" in l or "white" in l for l in j.log), j.log[-3:]
             c("POST", f"/servers/{s}/players/action", {"action": "whitelist_add", "player": "zmftester"})
             time.sleep(1)
-            j = Joiner(port, "zmftester"); j.start()
+            for packs in (7, 8, 9):
+                j = Joiner(port, "zmftester", packs); j.start()
+                for _ in range(8):
+                    if j.playing or not j.is_alive(): break
+                    time.sleep(1)
+                if j.playing: break
+                print("join attempt", packs, j.log[-6:], flush=True)
             try:
                 wait(lambda: c("GET", f"/servers/{s}")["players"], 25, "the player to join")
                 live = lambda: next((q for q in c("GET", f"/servers/{s}/positions") if q["accuracy"] == "live"), None)

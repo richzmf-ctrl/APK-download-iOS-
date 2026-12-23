@@ -32,9 +32,14 @@ import UserNotifications
 
     func pair(_ l: PairLink) async throws {
         let c = try await API.pair(l, device: UIDevice.current.name)
-        Keychain.save(c)
+        let saved = Keychain.save(c)
         api = API(c)
         start()
+        if !saved { toast = "This iPhone couldn't save the pairing, so you'll have to pair again after closing the app. Reinstalling the app with a valid signature usually fixes this." }
+        #if DEBUG
+        // Automated screenshots pair through a launch argument; a system prompt would cover them.
+        if UserDefaults.standard.string(forKey: "pairURL") != nil { return }
+        #endif
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge])
     }
 
