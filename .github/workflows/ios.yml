@@ -43,27 +43,20 @@ jobs:
           name: ZMF-Server-Hosting-IPA-unsigned
           path: dist/*
           if-no-files-found: error
-
-  # Only produces something when the repository owner has added their own Apple signing files.
-  signed-ipa:
-    runs-on: macos-26
-    timeout-minutes: 30
-    env:
-      CERTIFICATE: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
-      CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-      PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
-    steps:
-      - id: have
+      # Only when the repository owner has added their own Apple signing files as secrets.
+      - name: Signed IPA
+        id: sign
+        env:
+          CERTIFICATE: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
         run: |
-          if [ -n "$CERTIFICATE" ] && [ -n "$PROFILE" ]; then echo "yes=1" >> "$GITHUB_OUTPUT"; else echo "No signing secrets are configured, so no signed IPA is made." >> "$GITHUB_STEP_SUMMARY"; fi
-      - if: steps.have.outputs.yes
-        uses: actions/checkout@v5
-      - if: steps.have.outputs.yes
-        name: Build and sign
-        run: ./scripts/sign-ios.sh "$PROJECT" dist
-      - if: steps.have.outputs.yes
+          if [ -z "$CERTIFICATE" ] || [ -z "$PROFILE" ]; then echo "No signing secrets are configured, so only the unsigned IPA was made." >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          ./scripts/sign-ios.sh "$PROJECT" signed
+          echo "made=1" >> "$GITHUB_OUTPUT"
+      - if: steps.sign.outputs.made
         uses: actions/upload-artifact@v5
-        with: { name: ZMF-Server-Hosting-IPA-signed, path: dist/*.ipa, if-no-files-found: error }
+        with: { name: ZMF-Server-Hosting-IPA-signed, path: signed/*.ipa, if-no-files-found: error }
 
   test:
     runs-on: macos-26

@@ -160,7 +160,7 @@ struct Loader<T, Content: View>: View {
     }
     private func run() async {
         guard let api = store.api else { return }
-        do { value = try await load(api); error = nil } catch where !Task.isCancelled { if value == nil { error = Store.explain(error) } else { store.toast = Store.explain(error) } } catch {}
+        do { value = try await load(api); error = nil } catch where !Task.isCancelled { if value == nil { self.error = Store.explain(error) } else { store.toast = Store.explain(error) } } catch {}
     }
 }
 

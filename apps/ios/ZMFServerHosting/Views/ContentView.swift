@@ -131,7 +131,7 @@ struct BrowseView: View {
             hits = offset == 0 ? r : hits + r.filter { n in !hits.contains { $0.id == n.id } }
             more = r.count >= 20
             error = nil
-        } catch where !Task.isCancelled { (error, more) = (Store.explain(error), false); if offset == 0 { hits = [] } } catch {}
+        } catch where !Task.isCancelled { (self.error, more) = (Store.explain(error), false); if offset == 0 { hits = [] } } catch {}
     }
 }
 struct ReleasesView: View {
