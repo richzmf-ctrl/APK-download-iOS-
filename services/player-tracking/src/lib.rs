@@ -203,6 +203,9 @@ pub fn crop_head(skin: &[u8]) -> Result<Vec<u8>> {
     let (w, h, px) = render::decode_png(skin)?;
     anyhow::ensure!(w >= 64 && h >= w / 2 && px.len() == w * h * 4, "unexpected skin size");
     let s = w / 64;
+    // Old half-height skins may fill the unused hat area with a solid colour. Like the game,
+    // ignore that layer unless part of it is transparent.
+    let hat_used = h >= w || (0..w / 2).any(|y| (w / 2..w).any(|x| px[(y * w + x) * 4 + 3] < 128));
     let mut out = Vec::with_capacity(64 * 64 * 4);
     for y in 0..64 {
         for x in 0..64 {
@@ -212,7 +215,7 @@ pub fn crop_head(skin: &[u8]) -> Result<Vec<u8>> {
             };
             let hat = at(40);
             let face = at(8);
-            out.extend(if hat[3] > 127 { [hat[0], hat[1], hat[2], 255] } else { [face[0], face[1], face[2], 255] });
+            out.extend(if hat_used && hat[3] > 127 { [hat[0], hat[1], hat[2], 255] } else { [face[0], face[1], face[2], 255] });
         }
     }
     render::encode_png(64, 64, &out)
@@ -251,6 +254,17 @@ mod tests {
         assert_eq!(p("Steve has the following entity data: -1"), Some(Reply::Dimension("Steve".into(), "minecraft:the_nether".into())));
         // Chat cannot impersonate an answer.
         assert_eq!(p("<Eve> Steve has the following entity data: [0d, 0d, 0d]"), None);
+    }
+    #[test]
+    fn opaque_hat_of_old_skins_is_ignored() {
+        let mut px = [0u8, 0, 0, 255].repeat(64 * 32);
+        for y in 8..16 {
+            for x in 8..16 {
+                px[(y * 64 + x) * 4..][..3].copy_from_slice(&[200, 100, 50]);
+            }
+        }
+        let head = render::decode_png(&crop_head(&render::encode_png(64, 32, &px).unwrap()).unwrap()).unwrap().2;
+        assert_eq!(head[..4], [200, 100, 50, 255]);
     }
     #[test]
     fn head() {

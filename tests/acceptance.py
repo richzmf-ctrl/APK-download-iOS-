@@ -619,7 +619,8 @@ def dual():
     @check("16 A real skin head is fetched and cropped")
     def t():
         w, h, px = png(c.raw("GET", "/heads/069a79f4-44e9-4726-a5be-fca90e38aaf5")[0])  # public account "Notch"
-        assert (w, h) == (64, 64) and len({px(i, j) for i in range(64) for j in range(64)}) > 5
+        n = len({px(i, j) for i in range(64) for j in range(64)})
+        assert (w, h) == (64, 64) and n > 5, f"{w}x{h}, {n} colours"
     t()
 
     @check("20b Metrics are measured")

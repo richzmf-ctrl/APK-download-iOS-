@@ -109,7 +109,7 @@ const THIN: &[&str] = &[
     "azure_bluet", "daisy", "cornflower", "lily_of_the_valley", "wither_rose", "sunflower", "lilac", "rose_bush", "peony", "torchflower", "pitcher_plant", "pitcher_crop",
     "sugar_cane", "brown_mushroom", "red_mushroom", "wheat", "carrots", "potatoes", "beetroots", "nether_wart", "stem_crop", "pumpkin_stem", "melon_stem", "sweet_berry_bush",
     "end_rod", "crimson_roots", "warped_roots", "nether_sprouts", "crimson_fungus", "warped_fungus", "weeping_vines", "twisting_vines", "lichen", "roots", "small_dripleaf",
-    "spore_blossom", "pink_petals", "wildflowers", "leaf_litter", "firefly_bush", "bush", "short_dry_grass", "tall_dry_grass", "cactus_flower", "cave_vines", "cocoa", "candle",
+    "spore_blossom", "pink_petals", "wildflowers", "leaf_litter", "firefly_bush", "bush", "short_dry_grass", "tall_dry_grass", "cactus_flower", "cave_vines", "cave_vines_plant", "cocoa", "candle",
     "head", "skull", "lantern", "propagule", "eyeblossom", "resin_clump", "hanging_moss", "sculk_vein", "amethyst_cluster", "amethyst_bud", "potted", "copper_golem_statue", "shelf", "big_dripleaf_stem", "golden_dandelion", "attached",
 ];
 
