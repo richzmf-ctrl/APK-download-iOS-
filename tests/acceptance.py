@@ -588,6 +588,8 @@ def dual():
         c.raw("PUT", f"/servers/{s}/files/content?path=server.properties", p)
         c("POST", f"/servers/{s}/action", {"action": "start"})
         wait_state(c, s, "running")
+        c("POST", f"/servers/{s}/players/action", {"action": "whitelist_add", "player": "ZMFTester"})
+        time.sleep(1)
         bot = subprocess.Popen(["node", "bot.js", str(port), "1.21.4", "ZMFTester", "25"], cwd=os.path.join(ROOT, "tests", "bot"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         out = []
         threading.Thread(target=lambda: [out.append(l) for l in bot.stdout], daemon=True).start()
@@ -717,6 +719,11 @@ def platform(sw, ver):
             c.raw("PUT", f"/servers/{s}/files/content?path=server.properties", f.replace(b"online-mode=true", b"online-mode=false"))
             c("POST", f"/servers/{s}/action", {"action": "start"})
             wait_state(c, s, "running", 600)
+            # New servers are private: strangers are turned away until they are whitelisted.
+            j = Joiner(port, "ZMFTester"); j.start(); j.join(20)
+            assert any("not_whitelisted" in l or "white" in l for l in j.log), j.log[-3:]
+            c("POST", f"/servers/{s}/players/action", {"action": "whitelist_add", "player": "ZMFTester"})
+            time.sleep(1)
             j = Joiner(port, "ZMFTester"); j.start()
             try:
                 wait(lambda: c("GET", f"/servers/{s}")["players"], 25, "the player to join")
