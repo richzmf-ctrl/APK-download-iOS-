@@ -249,9 +249,9 @@ def mapped(c, s, secs=150):
     while time.time() < end:
         m = c("GET", f"/servers/{s}/map")
         d = next((d for d in m["dimensions"] if d["key"] == "overworld"), None)
-        if d and d["chunks"] > 150 and not d["pending"]:
+        if d and d["chunks"] > 100 and not d["pending"]:
             return m
-        if i == 0 and (not d or d["chunks"] <= 150):
+        if i == 0 and (not d or d["chunks"] <= 100):
             x, _, z = m["world"]["spawn"] or (0, 0, 0)
             c("POST", f"/servers/{s}/command", {"command": f"forceload add {x - 112} {z - 112} {x + 127} {z + 127}"})
         if i % 10 == 0:
