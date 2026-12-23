@@ -151,7 +151,7 @@ private struct PlayerData: View {
                     if let i = d.enderChest { NavigationLink("Ender chest (\(i.count))") { items("Ender Chest", i) } }
                     if let a = d.advancements { NavigationLink("Advancements (\(a.count))") { List(a, id: \.self) { Text(clean($0)) }.navigationTitle("Advancements") } }
                 } header: { Text("Saved player data") } footer: {
-                    if let s = d.dataSaved { Text("Saved by Minecraft \(Date(timeIntervalSince1970: Double(s)), format: .relative(presentation: .named)). Not live.") }
+                    if let s = d.dataSaved { Text("Saved by Minecraft \(Date(milliseconds: s), format: .relative(presentation: .named)). Not live.") }
                 }
                 if let s = d.sessions, !s.isEmpty {
                     Section("Recent sessions") {

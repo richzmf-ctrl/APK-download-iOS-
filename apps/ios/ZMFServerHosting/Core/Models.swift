@@ -230,7 +230,7 @@ struct PlayerPosition: Codable, Equatable, Identifiable {
     var accuracy: String
     var id: String { name }
     var live: Bool { accuracy == "live" }
-    var date: Date { Date(timeIntervalSince1970: Double(updated) / 1000) }
+    var date: Date { Date(milliseconds: updated) }
 }
 
 struct PlayerRecord: Codable, Identifiable, Equatable {
@@ -481,4 +481,9 @@ struct PairLink: Equatable {
               fp.count == 64, fp.allSatisfy(\.isHexDigit) else { return nil }
         self.init(host: host, port: port, code: code, fingerprint: fp)
     }
+}
+
+/// File times (terrain, player data, positions) arrive in milliseconds; everything else in seconds.
+nonisolated extension Date {
+    init(milliseconds: Int) { self.init(timeIntervalSince1970: Double(milliseconds) / 1000) }
 }

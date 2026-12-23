@@ -112,11 +112,18 @@ impl Versions {
                 return Ok(s);
             }
         }
-        let fresh = async {
-            let r = self.http.get(url).send().await?.error_for_status()?;
-            r.text().await
-        }
-        .await;
+        // With an older copy at hand, use that instead of making people wait.
+        let limit = if path.exists() { 1 } else { 3 };
+        let mut tries = 0;
+        let fresh = loop {
+            let r = async { self.http.get(url).send().await?.error_for_status()?.text().await }.await;
+            tries += 1;
+            match r {
+                // The connection failed, or the service is briefly down: one hiccup should not reach the user.
+                Err(e) if tries < limit && e.status().is_none_or(|s| s.is_server_error()) => tokio::time::sleep(Duration::from_secs(tries)).await,
+                r => break r,
+            }
+        };
         match fresh {
             Ok(s) => {
                 std::fs::write(&path, &s).ok();

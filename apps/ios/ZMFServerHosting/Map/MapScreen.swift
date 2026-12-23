@@ -84,7 +84,7 @@ struct MapScreen: View {
     private var controls: some View {
         VStack(spacing: 10) {
             if let d = dimension, let t = d.lastRender {
-                Text(d.pending > 0 ? "Rendering, \(d.pending) regions left" : "Terrain updated \(Date(timeIntervalSince1970: Double(t)), format: .relative(presentation: .named))")
+                Text(d.pending > 0 ? "Rendering, \(d.pending) regions left" : "Terrain updated \(Date(milliseconds: t), format: .relative(presentation: .named))")
                     .font(.caption).padding(.horizontal, 12).padding(.vertical, 6).glassEffect()
             }
             if let f = following { Button("Following \(f)", systemImage: "xmark") { following = nil }.buttonStyle(.glass) }
