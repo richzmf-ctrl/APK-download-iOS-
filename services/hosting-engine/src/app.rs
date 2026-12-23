@@ -728,7 +728,7 @@ impl App {
 /// Folder inside a ZIP that holds the outermost level.dat.
 fn world_root(zip: &Path) -> Result<String> {
     let z = zip::ZipArchive::new(std::fs::File::open(zip)?).context("not a valid ZIP archive")?;
-    let n = z.file_names().filter(|n| n.rsplit(['/', '\\']).next() == Some("level.dat")).min_by_key(|n| n.matches(['/', '\\']).count()).context("no Minecraft world (level.dat) in this archive")?;
+    let n = z.file_names().flatten().filter(|n| n.rsplit(['/', '\\']).next() == Some("level.dat")).min_by_key(|n| n.matches(['/', '\\']).count()).context("no Minecraft world (level.dat) in this archive")?;
     Ok(n[..n.len() - "level.dat".len()].replace('\\', "/"))
 }
 

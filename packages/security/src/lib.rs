@@ -105,7 +105,7 @@ pub fn extract_zip(archive: &Path, dest: &Path, strip: &str, limits: &ExtractLim
     let mut n = 0;
     for i in 0..zip.len() {
         let mut e = zip.by_index(i)?;
-        let name = e.name().replace('\\', "/");
+        let name = e.name()?.replace('\\', "/");
         let Some(name) = name.strip_prefix(strip) else { continue };
         if name.is_empty() {
             continue;

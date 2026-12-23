@@ -57,10 +57,12 @@ pub async fn resolve(address: &str) -> Result<(SocketAddr, String)> {
 }
 
 pub async fn srv(host: &str) -> Option<(String, u16)> {
-    let r = hickory_resolver::TokioAsyncResolver::tokio_from_system_conf().ok()?;
+    use hickory_resolver::proto::rr::RData;
+    let r = hickory_resolver::TokioResolver::builder_tokio().ok()?.build().ok()?;
     let l = r.srv_lookup(format!("_minecraft._tcp.{host}.")).await.ok()?;
-    let rec = l.iter().min_by_key(|r| r.priority())?;
-    Some((rec.target().to_utf8().trim_end_matches('.').to_string(), rec.port()))
+    let records = l.answers().iter().filter_map(|a| if let RData::SRV(s) = &a.data { Some(s) } else { None });
+    let best = records.min_by_key(|s| s.priority)?;
+    Some((best.target.to_utf8().trim_end_matches('.').to_string(), best.port))
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

@@ -96,7 +96,7 @@ pub async fn serve(data: PathBuf, stop: impl Future<Output = ()>) -> Result<()> 
     tracing::info!("ZMF Hosting Engine {} on https://{addr}, data in {}", env!("CARGO_PKG_VERSION"), data.display());
     let handle = axum_server::Handle::new();
     let svc = api::router(app.clone()).into_make_service_with_connect_info::<SocketAddr>();
-    let https = tokio::spawn(axum_server::from_tcp_rustls(listener, tls).handle(handle.clone()).serve(svc));
+    let https = tokio::spawn(axum_server::from_tcp_rustls(listener, tls)?.handle(handle.clone()).serve(svc));
     if s.community_enabled {
         let l = tokio::net::TcpListener::bind((s.bind.as_str(), s.community_port)).await.context("the community port is in use")?;
         let svc = community::router(app.clone()).into_make_service_with_connect_info::<SocketAddr>();

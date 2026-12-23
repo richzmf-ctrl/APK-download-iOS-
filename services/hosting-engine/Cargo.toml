@@ -31,12 +31,12 @@ zip.workspace = true
 tracing-subscriber = "0.3"
 tracing-appender = "0.2"
 axum = { version = "0.8", features = ["ws", "macros"] }
-axum-server = { version = "0.7", features = ["tls-rustls-no-provider"] }
+axum-server = { version = "0.9", features = ["tls-rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rcgen = "0.13"
 tower-http = { version = "0.6", features = ["compression-gzip"] }
 tokio-util = { version = "0.7", features = ["io"] }
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 sysinfo = "0.33"
 uuid = { version = "1", features = ["v4"] }
 clap = { version = "4", features = ["derive", "env"] }

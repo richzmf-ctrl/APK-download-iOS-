@@ -12,4 +12,4 @@ tokio.workspace = true
 reqwest.workspace = true
 tracing.workspace = true
 if-addrs = "0.13"
-hickory-resolver = "0.24"
+hickory-resolver = "0.26"
