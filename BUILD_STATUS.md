@@ -35,7 +35,8 @@ The Windows installer, service under a restricted account, service restart and u
 ## Known limitations
 
 - **The IPA is unsigned.** No Apple signing credentials were available. See [INSTALL-IOS](documentation/INSTALL-IOS.md).
-- The app has not been run on a physical iPhone.
+- The app has not been run on a physical iPhone. In the iPhone simulator it paired with a real engine, stayed paired after a
+  relaunch, and showed a genuine 1.21.11 world in 2D, 3D and on the globe; its 10 automated tests pass.
 - Background alerts depend on when iOS lets the app refresh; there is no remote push service.
 - The engine can't turn CPU priority into a hard guarantee, and priority only applies on Windows.
 - 3D terrain draws whole cubes in average colours, without textures; stairs, fences and similar shapes are simplified.

@@ -105,7 +105,8 @@ jobs:
           xcrun simctl bootstatus "$SIM" -b
           xcrun simctl uninstall "$SIM" com.zmftechnologies.serverhosting || true
           xcrun simctl install "$SIM" "$APP"
-          shot() { sleep "$2"; xcrun simctl io "$SIM" screenshot "shots/$1.png" >/dev/null 2>&1; }
+          SLOW=$([ "$(uname -m)" = arm64 ] && echo 1 || echo 4)  # the simulator crawls on Intel
+          shot() { sleep $(($2 * SLOW)); xcrun simctl io "$SIM" screenshot "shots/$1.png" >/dev/null 2>&1; }
           run() { xcrun simctl terminate "$SIM" com.zmftechnologies.serverhosting 2>/dev/null || true; xcrun simctl launch "$SIM" com.zmftechnologies.serverhosting "$@"; }
           run; shot welcome 8
           run -pairURL "$(cat "$RUNNER_TEMP/zmf/link-1")" -openTab home; shot home 12
