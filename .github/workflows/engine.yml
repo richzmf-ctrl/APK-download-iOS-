@@ -1,0 +1,132 @@
+name: Hosting engine
+
+# The acceptance jobs start genuine Minecraft servers and therefore accept the Minecraft
+# EULA (https://aka.ms/MinecraftEULA) on behalf of whoever runs this workflow.
+on:
+  push:
+    paths-ignore: ["apps/ios/**", "documentation/**", "*.md", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: engine-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings -A clippy::type_complexity
+      - run: cargo test --workspace --locked
+      - run: cargo build --release --locked -p zmf-hosting-engine
+      - run: python3 tests/acceptance.py offline
+      - uses: actions/upload-artifact@v5
+        with:
+          name: engine-linux
+          path: target/release/zmf-engine
+          retention-days: 7
+
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: taiki-e/install-action@v2
+        with: { tool: cargo-audit }
+      - run: cargo audit
+
+  dual:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: engine-linux, path: target/release }
+      - run: chmod +x target/release/zmf-engine && cd tests/bot && npm install --no-audit --no-fund
+      - run: python3 tests/acceptance.py dual
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: rendered-maps
+          path: artifacts
+          retention-days: 14
+
+  platform:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        include:
+          - { sw: vanilla, ver: 1.13.2 }
+          - { sw: vanilla, ver: 1.14.4 }
+          - { sw: vanilla, ver: 1.15.2 }
+          - { sw: vanilla, ver: 1.16.5 }
+          - { sw: vanilla, ver: 1.17.1 }
+          - { sw: vanilla, ver: 1.18.2 }
+          - { sw: vanilla, ver: 1.19.4 }
+          - { sw: vanilla, ver: 1.20.6 }
+          - { sw: vanilla, ver: 1.21.11 }
+          - { sw: vanilla, ver: 26.4.1 }
+          - { sw: paper, ver: 1.12.2 }
+          - { sw: paper, ver: 1.21.11, content: "1" }
+          - { sw: paper, ver: latest }
+          - { sw: purpur, ver: latest }
+          - { sw: spigot, ver: latest }
+          - { sw: fabric, ver: 1.21.11, content: "1" }
+          - { sw: fabric, ver: latest }
+          - { sw: quilt, ver: 1.21.1 }
+          - { sw: forge, ver: 1.12.2 }
+          - { sw: forge, ver: 1.20.1 }
+          - { sw: forge, ver: latest }
+          - { sw: neoforge, ver: 1.21.1, content: "1" }
+          - { sw: neoforge, ver: latest }
+    name: ${{ matrix.sw }} ${{ matrix.ver }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with: { name: engine-linux, path: target/release }
+      - run: chmod +x target/release/zmf-engine
+      - run: python3 tests/acceptance.py platform ${{ matrix.sw }} ${{ matrix.ver }}
+        env:
+          ZMF_CONTENT: ${{ matrix.content }}
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p zmf-hosting-engine
+      - run: python tests/acceptance.py offline
+      - name: Package
+        shell: pwsh
+        run: ./scripts/package-windows.ps1
+      - name: Install silently and test as a service
+        shell: pwsh
+        run: |
+          $p = Start-Process -Wait -PassThru "dist/ZMF-Hosting-Engine-Setup-0.1.0.exe" -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/LOG=setup.log","/TASKS=service,firewall"
+          if ($p.ExitCode -ne 0) { Get-Content setup.log -Tail 40; exit 1 }
+          sc.exe query ZMFHostingEngine
+          python tests/acceptance.py service "C:\Program Files\ZMF Hosting Engine\zmf-engine.exe"
+          if ($LASTEXITCODE -ne 0) { Get-Content "$env:ProgramData\ZMF Hosting Engine\logs\*" -Tail 60; exit 1 }
+      - name: Uninstall keeps servers
+        shell: pwsh
+        run: |
+          Start-Process -Wait "C:\Program Files\ZMF Hosting Engine\unins000.exe" -ArgumentList "/VERYSILENT"
+          Start-Sleep 3
+          if (Get-Service ZMFHostingEngine -ErrorAction SilentlyContinue) { throw "service still registered" }
+          if (-not (Test-Path "$env:ProgramData\ZMF Hosting Engine\engine.db")) { throw "server data was deleted" }
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ZMF-Hosting-Engine-Windows
+          path: dist/*
+          if-no-files-found: error

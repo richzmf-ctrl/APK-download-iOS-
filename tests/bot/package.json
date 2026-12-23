@@ -1,0 +1,6 @@
+{
+  "name": "zmf-test-bot",
+  "private": true,
+  "description": "Protocol-level Minecraft client used only by the acceptance tests",
+  "dependencies": { "mineflayer": "^4.33.0" }
+}
