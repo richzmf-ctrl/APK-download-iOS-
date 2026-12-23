@@ -16,13 +16,13 @@ As of 23 December 2026. Only results that were actually observed are listed as p
 | # | Test | Result |
 |---|---|---|
 | 1, 2, 3 | Two genuine Vanilla servers created and running together | **Passed** (26.4.1 and 1.12.2) |
-| 4 | Real Minecraft clients join both servers | **Partly.** A protocol test client joined 1.21.4 and was tracked. No official client with an account has been used |
+| 4 | Real Minecraft clients join both servers | **Partly.** Protocol test clients joined Vanilla 1.21.4, Vanilla 26.4.1 and Fabric 26.4.1 after being whitelisted, with online mode switched off for the test only. No official client with an account has been used |
 | 5, 6 | Servers stay online when the app is in the background or closed | **Not tested with an iPhone.** Servers kept running with no client connected at all |
 | 7 | Engine restart and crash recovery | **Passed** |
 | 8, 9, 10 | 1.12.2, 26.4.1 and versions between | **Passed**, see [compatibility](documentation/COMPATIBILITY.md) |
-| 11, 12, 13 | Paper, Fabric, Forge, NeoForge | **Passed** (Fabric 26.4.1: server and join still being verified) |
+| 11, 12, 13 | Paper, Fabric, Forge, NeoForge | **Passed** |
 | 14, 17, 18 | Real terrain, changed chunk, Nether | **Passed** |
-| 15 | Live player position | **Passed** on 1.21.4 with the test client |
+| 15 | Live player position | **Passed** on 1.21.4 and 26.4.1 with the test clients |
 | 16 | Skin head | **Passed** in the engine; not yet seen on the map with a real player |
 | 19, 20 | Backup and restore; servers independent | **Passed** |
 | 21 | Player from another network | **Not tested** |

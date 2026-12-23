@@ -9,7 +9,7 @@ status ping, rendered its world without a plugin or mod, and stopped it cleanly 
 | Paper | 1.12.2, 1.21.11 (also with LuckPerms installed), 26.4.1 |
 | Purpur | 26.4.1 |
 | Spigot (compiled by BuildTools) | 26.4.1 |
-| Fabric | 1.21.11 (also with Lithium installed); 26.4.1 see BUILD_STATUS |
+| Fabric | 1.21.11, 26.4.1 (both also with Lithium installed) |
 | Quilt | 1.21.1 |
 | Forge | 1.12.2, 1.20.1, 26.4.1 |
 | NeoForge | 1.21.1 (also with Lithium installed), 26.4.1 (beta loader) |
@@ -17,7 +17,7 @@ status ping, rendered its world without a plugin or mod, and stopped it cleanly 
 **Partially tested**
 
 - Windows: Vanilla 26.4.1 as a service, with backup, map and service restart. Other software only on Linux.
-- Live player positions: 1.21.4 with a test client. 1.12.x has no safe command for it, so the last saved position is shown.
+- Joining and live player positions: Vanilla 1.21.4 and 26.4.1, Fabric 26.4.1, with test clients (online mode off). 1.12.x has no safe command for it, so the last saved position is shown.
 
 **Untested**
 
