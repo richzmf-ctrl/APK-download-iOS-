@@ -620,7 +620,8 @@ def dual():
     def t():
         w, h, px = png(c.raw("GET", "/heads/069a79f4-44e9-4726-a5be-fca90e38aaf5")[0])  # public account "Notch"
         n = len({px(i, j) for i in range(64) for j in range(64)})
-        assert (w, h) == (64, 64) and n > 5, f"{w}x{h}, {n} colours"
+        # Notch's face has five colours; a blank or black square would have one.
+        assert (w, h) == (64, 64) and n > 3, f"{w}x{h}, {n} colours"
     t()
 
     @check("20b Metrics are measured")
@@ -720,24 +721,27 @@ def platform(sw, ver):
             c.raw("PUT", f"/servers/{s}/files/content?path=server.properties", f.replace(b"online-mode=true", b"online-mode=false"))
             c("POST", f"/servers/{s}/action", {"action": "start"})
             wait_state(c, s, "running", 600)
+            # (Without accounts, 26.x derives ids from the lower-case name; hence the spelling.)
             # New servers are private: strangers are turned away until they are whitelisted.
-            j = Joiner(port, "ZMFTester"); j.start(); j.join(20)
+            j = Joiner(port, "zmftester"); j.start(); j.join(20)
             assert any("not_whitelisted" in l or "white" in l for l in j.log), j.log[-3:]
-            c("POST", f"/servers/{s}/players/action", {"action": "whitelist_add", "player": "ZMFTester"})
+            c("POST", f"/servers/{s}/players/action", {"action": "whitelist_add", "player": "zmftester"})
             time.sleep(1)
-            j = Joiner(port, "ZMFTester"); j.start()
+            j = Joiner(port, "zmftester"); j.start()
             try:
                 wait(lambda: c("GET", f"/servers/{s}")["players"], 25, "the player to join")
                 live = lambda: next((q for q in c("GET", f"/servers/{s}/positions") if q["accuracy"] == "live"), None)
                 q = wait(live, 12, "a live position")
-                c("POST", f"/servers/{s}/command", {"command": "tp ZMFTester ~40 ~ ~"})
+                c("POST", f"/servers/{s}/command", {"command": "tp zmftester ~40 ~ ~"})
                 wait(lambda: (live() or q)["x"] - q["x"] > 30, 10, "the marker to follow a teleport")
             except AssertionError as x:
-                raise AssertionError(f"{x}\n{j.log[-12:]}\n{console(c, s, 12)}")
+                raise AssertionError(f"{x}\n{j.log[-12:]}\n{console(c, s, 45)}")
             wait(lambda: not c("GET", f"/servers/{s}")["players"], 60, "the player to leave")
             time.sleep(2)
-            z = next(z for z in c("GET", f"/servers/{s}/positions") if z["name"] == "ZMFTester")
+            z = next(z for z in c("GET", f"/servers/{s}/positions") if z["name"] == "zmftester")
             assert z["accuracy"] == "last_saved" and c("GET", f"/servers/{s}/players/{z['uuid']}")["inventory"] is not None, z
+            bad = sorted({l["text"][:160] for l in c("GET", f"/servers/{s}/console") if "Exception" in l["text"]})
+            if bad: note += f" · server logged {bad[:3]}"
             note += " · a player joined, live position tracked, saved data read"
         c("POST", f"/servers/{s}/action", {"action": "stop"})
         wait_state(c, s, "stopped", 180)
