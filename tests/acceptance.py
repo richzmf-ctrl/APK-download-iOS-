@@ -718,7 +718,7 @@ def platform(sw, ver):
             wait_state(c, s, "stopped", 180)
             f = c.raw("GET", f"/servers/{s}/files/content?path=server.properties")[0]
             assert b"online-mode=true" in f, "account verification must be on by default"
-            c.raw("PUT", f"/servers/{s}/files/content?path=server.properties", f.replace(b"online-mode=true", b"online-mode=false"))
+            c.raw("PUT", f"/servers/{s}/files/content?path=server.properties", f.replace(b"online-mode=true", b"online-mode=false").replace(b"network-compression-threshold=256", b"network-compression-threshold=-1"))
             c("POST", f"/servers/{s}/action", {"action": "start"})
             wait_state(c, s, "running", 600)
             # (Without accounts, 26.x derives ids from the lower-case name; hence the spelling.)

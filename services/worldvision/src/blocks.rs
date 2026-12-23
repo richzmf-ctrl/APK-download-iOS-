@@ -125,6 +125,10 @@ pub fn resolve(full: &str) -> Option<Block> {
     match n {
         "air" | "cave_air" | "void_air" | "barrier" | "structure_void" | "light" => return of(Kind::Air, 0, Tint::None),
         "water" | "flowing_water" | "bubble_column" | "kelp" | "kelp_plant" | "seagrass" | "tall_seagrass" => return of(Kind::Water, 0x3f76e4, Tint::None),
+        // The plant was called "grass" until 1.20.2; the block was already "grass_block".
+        "grass" | "sulfur_spike" => return of(Kind::Thin, 0x6a8a3a, Tint::None),
+        "chiseled_tuff_bricks" => return solid(0x63685f),
+        "cracked_deepslate_bricks" | "cracked_deepslate_tiles" => return solid(0x3f3f40),
         "flowing_lava" => return solid(0xd45a12),
         "grass_block" => return of(Kind::Solid, 0x939393, Tint::Grass),
         _ => {}
