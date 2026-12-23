@@ -25,9 +25,6 @@ import XCTest
         XCTAssertTrue(Keychain.save(nil))
         XCTAssertNil(Keychain.load())
     }
-    func testAccentColor() {
-        XCTAssertNotNil(UIColor(named: "AccentColor"), "the app's green must be in the bundle")
-    }
     func testIPv6Address() { XCTAssertEqual(API.url("fd00::1", 8443).absoluteString, "https://[fd00::1]:8443/api/v1/") }
 
     func testNewServerKeys() throws {

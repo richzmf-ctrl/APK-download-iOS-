@@ -73,8 +73,8 @@ struct FlatMap: View {
                     Button { select(p) } label: {
                         VStack(spacing: 2) {
                             HeadView(uuid: p.uuid, size: 30).saturation(p.live ? 1 : 0)
-                                .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(p.live ? Color.accentColor : .gray, lineWidth: 2) }
-                                .overlay { if p.live, let y = p.yaw { Image(systemName: "arrowtriangle.down.fill").font(.caption2).foregroundStyle(Color.accentColor).offset(y: 23).rotationEffect(.degrees(y)) } }
+                                .overlay { RoundedRectangle(cornerRadius: 4).strokeBorder(p.live ? Color.brand : .gray, lineWidth: 2) }
+                                .overlay { if p.live, let y = p.yaw { Image(systemName: "arrowtriangle.down.fill").font(.caption2).foregroundStyle(Color.brand).offset(y: 23).rotationEffect(.degrees(y)) } }
                             label(p.live ? p.name : "\(p.name), last saved")
                         }
                     }

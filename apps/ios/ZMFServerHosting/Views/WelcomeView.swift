@@ -47,7 +47,7 @@ struct WelcomeView: View {
     }
     private func step(_ n: Int, _ s: LocalizedStringKey) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
-            Text("\(n)").font(.headline.monospacedDigit()).frame(width: 28, height: 28).background(Color.accentColor.opacity(0.2), in: .rect(cornerRadius: 6))
+            Text("\(n)").font(.headline.monospacedDigit()).frame(width: 28, height: 28).background(Color.brand.opacity(0.2), in: .rect(cornerRadius: 6))
             Text(s)
         }
     }

@@ -12,6 +12,7 @@ let alertTask = "com.zmftechnologies.serverhosting.alerts"
         WindowGroup {
             RootView()
                 .environment(store)
+                .tint(Color.brand)
                 .preferredColorScheme(appearance == "system" ? nil : appearance == "light" ? .light : .dark)
         }
         .onChange(of: phase, initial: true) { _, p in
@@ -28,6 +29,13 @@ let alertTask = "com.zmftechnologies.serverhosting.alerts"
         }
         .backgroundTask(.appRefresh(alertTask)) { await Store.fetchAlerts() }
     }
+}
+
+extension Color {
+    /// The app's green: readable on black, and still dark enough for white button text.
+    nonisolated static let brand = Color(uiColor: UIColor { @Sendable t in t.userInterfaceStyle == .dark
+        ? UIColor(red: 0x35 / 255.0, green: 0x99 / 255.0, blue: 0x4F / 255.0, alpha: 1)
+        : UIColor(red: 0x2E / 255.0, green: 0x7D / 255.0, blue: 0x46 / 255.0, alpha: 1) })
 }
 
 enum AppTab: String { case home, servers, map, players, more }

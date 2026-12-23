@@ -5,7 +5,7 @@ import SwiftUI
 extension ServerState {
     var color: Color {
         switch self {
-        case .running: .accentColor
+        case .running: Color.brand
         case .crashed, .installfailed: .red
         case .stopped: .secondary
         case .installing, .starting, .stopping: .orange
@@ -107,7 +107,7 @@ struct Gauge: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title).font(.caption).foregroundStyle(.secondary)
             Text(value).font(.headline).monospacedDigit().contentTransition(.numericText()).lineLimit(1).minimumScaleFactor(0.7)
-            ProgressView(value: min(max(fraction ?? 0, 0), 1)).tint((fraction ?? 0) > 0.9 ? .red : .accentColor).opacity(fraction == nil ? 0 : 1)
+            ProgressView(value: min(max(fraction ?? 0, 0), 1)).tint((fraction ?? 0) > 0.9 ? .red : Color.brand).opacity(fraction == nil ? 0 : 1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
