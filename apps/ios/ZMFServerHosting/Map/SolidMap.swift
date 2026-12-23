@@ -147,7 +147,7 @@ final class TerrainScene: NSObject, UIGestureRecognizerDelegate {
             clear()
             origin = (target.x.rounded(), target.z.rounded())
         }
-        (shared?.x, shared?.z) = (target.x, target.z)
+        if let c = shared, c.x != target.x || c.z != target.z { c.x = target.x; c.z = target.z }
         let flat = cos(pitch) * distance
         eye.position = SCNVector3(target.x - origin.x + sin(yaw) * flat, target.y + sin(pitch) * distance, target.z - origin.z + cos(yaw) * flat)
         eye.eulerAngles = SCNVector3(-pitch, yaw, 0)

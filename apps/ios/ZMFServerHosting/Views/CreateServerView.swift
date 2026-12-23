@@ -243,6 +243,17 @@ struct ResourcesForm: View {
     @Binding var resources: Resources
     var host: HostStats?
     private let presets: [(String, String, Int)] = [("ultralight", "Ultra lightweight", 1024), ("lowend", "Low-end computer", 2048), ("balanced", "Balanced", 4096), ("performance", "High performance", 6144), ("custom", "Custom", 0)]
+    private var limit: Double { Double(max(4096, (host?.ramTotalMb ?? 16384) / 1024 * 1024)) }
+    private var heap: Binding<Double> {
+        Binding {
+            Double(resources.maxHeapMb)
+        } set: { v in
+            let mb = Int(v)
+            resources.maxHeapMb = mb
+            resources.minHeapMb = min(resources.minHeapMb, mb)
+            if !presets.contains(where: { $0.0 == resources.preset && $0.2 == mb }) { resources.preset = "custom" }
+        }
+    }
 
     var body: some View {
         Section {
@@ -252,7 +263,7 @@ struct ResourcesForm: View {
                 }
             VStack(alignment: .leading) {
                 LabeledContent("Memory limit", value: megabytes(resources.maxHeapMb))
-                Slider(value: Binding(get: { Double(resources.maxHeapMb) }, set: { resources.maxHeapMb = Int($0); resources.minHeapMb = min(resources.minHeapMb, Int($0)); if !presets.contains(where: { $0.0 == resources.preset && $0.2 == Int($0) }) { resources.preset = "custom" } }), in: 1024...Double(max(4096, (host?.ramTotalMb ?? 16384) / 1024 * 1024)), step: 512) { Text("Memory limit") }
+                Slider(value: heap, in: 1024...limit, step: 512) { Text("Memory limit") }
             }
             Picker("Processor priority", selection: $resources.cpuPriority) { Text("Low").tag("low"); Text("Normal").tag("normal"); Text("High").tag("high") }
             Picker("Processor threads", selection: $resources.cpuLimit) { Text("No limit").tag(0); ForEach(1...max(host?.cpus ?? 8, 1), id: \.self) { Text("\($0)").tag($0) } }

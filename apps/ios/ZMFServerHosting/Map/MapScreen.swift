@@ -15,7 +15,8 @@ struct MapTab: View {
 
 /// Where the map looks. Shared by the 2D and 3D views so switching keeps the place.
 @Observable final class MapCamera {
-    var x = 0.0, z = 0.0
+    var x = 0.0
+    var z = 0.0
     /// Points per block in 2D.
     var scale = 0.5
 }
