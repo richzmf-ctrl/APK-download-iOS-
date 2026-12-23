@@ -20,13 +20,15 @@ nonisolated struct MeshTile: Sendable {
             (Int(b.loadUnaligned(fromByteOffset: 4, as: UInt32.self)), Int(b.loadUnaligned(fromByteOffset: 8, as: Int32.self)), Int(b.loadUnaligned(fromByteOffset: 12, as: Int32.self)), Int(b.loadUnaligned(fromByteOffset: 16, as: UInt32.self)))
         }
         (quads, originX, originZ, scale) = r
-        guard d.count == 20 + quads * 32 else { return nil }
+        (positions, colors) = (Data(), Data())
+        let vertices = r.0 * 4
+        guard d.count == 20 + r.0 * 32 else { return nil }
         var p = [Float](), c = [Float]()
         p.reserveCapacity(quads * 12)
         c.reserveCapacity(quads * 12)
-        let s = Float(scale)
+        let s = Float(r.3)
         d.withUnsafeBytes { b in
-            for i in 0..<quads * 4 {
+            for i in 0..<vertices {
                 let o = 20 + i * 8
                 p.append(Float(b[o]) * s)
                 p.append(Float(b.loadUnaligned(fromByteOffset: o + 2, as: Int16.self)))
